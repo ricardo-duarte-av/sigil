@@ -11,7 +11,7 @@ Sigil is a Material 3 Expressive Nostr client for Android, written in Kotlin wit
 **Goals**
 - A social client for reading, posting, replying, reacting and messaging, with full Material 3 Expressive design.
 - Works well with a small, known relay set (the two self-hosted relays) and also with the public network through the outbox model.
-- Never keep a plaintext private key. Prefer external signers.
+- Never keep a plaintext private key. Prefer external signers, and offer a built-in key only as an opt-in for people who have none (§3.5).
 - Every push builds and releases an APK. Version tags also go to Google Play.
 
 **Non-goals for v1**
@@ -129,8 +129,14 @@ Build: Gradle version catalog, convention plugins in `build-logic/`, Kotlin 2.x 
 - **Cache pruning:** an LRU by `created_at`. Own events, follows' profiles and DMs are never pruned.
 
 ### 3.5 Security
-- Default login via **NIP-55 (Amber)** or **NIP-46 bunker**, so the app never sees the nsec.
-- An optional local key is encrypted with Tink AEAD, keyed by an Android Keystore key (StrongBox when available, user-auth-bound optional). Export is `ncryptsec` (NIP-49) only.
+- **Default login via NIP-55 (Amber)** or a **NIP-46 bunker**, so the app never sees the nsec. Sigil spends its life parsing untrusted content (notes, images, links, DMs). Keeping the key in another app's sandbox means a bug in that code can't reach it.
+- **Optional built-in key** (`Signer.Local`), for people without a signer app. It is never the default.
+  - **Onboarding:** "Use a signer app" stays the first, recommended button. "Create a new account" and "Use an existing key (nsec / ncryptsec)" are secondary choices. Both explain that a signer app is safer and that the key can be moved there later.
+  - **Storage:** the nsec is encrypted with AES-GCM under a non-exportable Android Keystore key (StrongBox when available). The ciphertext lives in a DataStore file excluded from cloud backup and device transfer (`dataExtractionRules`). It is never logged and never kept in memory longer than one signature needs. Signing uses Quartz's `NostrSignerInternal` behind the same `Signer` interface as the external signer.
+  - **Optional unlock:** a setting makes the Keystore key user-auth-bound (biometric or device credential), so every signing session needs the user.
+  - **Backup:** export only as `ncryptsec` (NIP-49, scrypt + XChaCha20-Poly1305) under a user password, with `FLAG_SECURE` on that screen. The raw nsec is shown only after the user confirms, also under `FLAG_SECURE`.
+  - **Move to a signer app:** export the key to Amber (or paste the `ncryptsec` there), sign in with Amber, then delete the key from Sigil. This is the recommended path, and the app suggests it once the user has settled in.
+  - **Sign out:** deletes the ciphertext and the Keystore key, after warning that the key is gone unless it was backed up.
 - `android:allowBackup=false` for key material, `FLAG_SECURE` on key screens, and no logging of event content in release builds.
 - Network security config: cleartext `ws://` is allowed only for user-added LAN relays, behind an explicit toggle.
 
@@ -211,6 +217,7 @@ The names match the other apps, so the setup is the same:
 | **M0 – Skeleton** | Gradle modules, theme, nav shell, CI pipeline green, empty signed APK released |
 | **M1 – Read** | Relay pool, Room store, login with npub (read-only) / Amber / bunker, home feed, profiles, threads |
 | **M2 – Write** | Compose, reply, react, repost, follow/unfollow, publish queue, NIP-65 outbox |
+| **M2b – Keys & relays** | NIP-42 AUTH, NIP-65 relay list editor, optional built-in key (create / import / NIP-49 backup / move to signer, §3.5), NIP-46 bunker login |
 | **M3 – Messages** | NIP-17 DMs (NIP-44/59), notifications tab, periodic sync |
 | **M4 – Media & polish** | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts |
 | **v1.0** | Tagged GitHub release. Play internal track once Play is enabled |
@@ -228,3 +235,4 @@ The names match the other apps, so the setup is the same:
 7. **Protocol library = Quartz.** It is Kotlin, with only a small native secp256k1 library (no multi-MB UniFFI binary), proven in Amethyst, and already covers NIP-44/59/17/46/55/49. rust-nostr's main advantages, its built-in pool and DB, are the parts we write ourselves.
 8. **Default relays** = well-known public indexers and starter relays, not the self-hosted ones. The self-hosted strfry relays are the owner's home relays, set through the owner's NIP-65 list (see §2, Relay strategy).
 9. **Signing key** = a dedicated Sigil keystore (RSA 4096, alias `sigil`), kept outside git in `signing/` and backed up by the owner. CI gets it from secrets. When Play is enabled, upload **this** key to Play App Signing as the app signing key, rather than letting Play generate one. GitHub APKs and Play installs then share one signature and can update each other.
+10. **Built-in key = optional, never the default.** External signers (NIP-55, later NIP-46) stay the recommended path. A built-in Keystore-encrypted key is offered so new users can start without installing a second app. It comes with NIP-49 backup and a "move to signer app" path (§3.5). This replaces the earlier rule that Sigil never stores a private key.
