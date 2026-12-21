@@ -1,0 +1,238 @@
+package pt.aguiarvieira.sigil.feature.profile
+
+import android.content.ClipData
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
+import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.NoteCard
+import pt.aguiarvieira.sigil.core.ui.NoteContent
+
+/**
+ * A profile: banner, the sigil-shaped avatar (it rounds into a circle while pressed), name,
+ * NIP-05, about, and the account's notes. [onBack] is null for the top-level Profile tab.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ProfileRoute(
+    key: PublicKey,
+    onBack: (() -> Unit)?,
+    onOpenNote: (String, PublicKey?) -> Unit,
+    onOpenProfile: (PublicKey) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel =
+        hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    if (onBack != null) {
+                        FilledTonalIconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                        }
+                    }
+                },
+                actions = {
+                    if (state.isOwn) {
+                        FilledTonalIconButton(onClick = viewModel::signOut) {
+                            Icon(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.sign_out))
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "header") { Header(state, onOpenProfile, onOpenNote) }
+            items(state.notes, key = { it.id }) { note ->
+                NoteCard(
+                    note = note,
+                    onOpenNote = onOpenNote,
+                    onOpenProfile = { if (it != state.key) onOpenProfile(it) },
+                    modifier = Modifier.padding(horizontal = 12.dp).animateItem(),
+                )
+            }
+            if (state.notes.isEmpty()) {
+                item(key = "empty") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        if (state.loading) {
+                            LoadingIndicator(Modifier.size(56.dp))
+                        } else {
+                            Text(
+                                stringResource(R.string.profile_no_notes),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Header(
+    state: ProfileState,
+    onOpenProfile: (PublicKey) -> Unit,
+    onOpenNote: (String, PublicKey?) -> Unit,
+) {
+    val profile = state.profile
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val avatarPress = remember { MutableInteractionSource() }
+    Column {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(BANNER_HEIGHT)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+        ) {
+            if (profile?.banner != null) {
+                AsyncImage(
+                    model = profile.banner,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        }
+        Column(
+            Modifier.padding(horizontal = 20.dp).offset(y = -AVATAR_OVERLAP),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(4.dp),
+            ) {
+                SigilAvatar(
+                    key = state.key,
+                    name = profile?.name,
+                    picture = profile?.picture,
+                    size = AVATAR_SIZE,
+                    interactionSource = avatarPress,
+                    modifier = Modifier.clickable(interactionSource = avatarPress, indication = null) {},
+                )
+            }
+            Text(
+                profile?.name ?: state.key.shortNpub,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            profile?.handle?.let {
+                Text(
+                    "@$it",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                profile?.nip05?.let { nip05 ->
+                    AssistChip(
+                        onClick = {},
+                        label = { Text(nip05.removePrefix("_@"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Outlined.Verified, null, Modifier.size(18.dp)) },
+                    )
+                }
+                if (state.readOnly) AssistChip(onClick = {}, label = { Text(stringResource(R.string.read_only_badge)) })
+            }
+            profile?.about?.takeIf { it.isNotBlank() }?.let { about ->
+                NoteContent(
+                    content = about,
+                    onOpenProfile = onOpenProfile,
+                    onOpenNote = onOpenNote,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.following_count, state.following),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    state.key.shortNpub,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IconButton(onClick = {
+                    scope.launch {
+                        clipboard.setClipEntry(
+                            ClipData
+                                .newPlainText("npub", state.key.npub)
+                                .toClipEntry(),
+                        )
+                    }
+                }) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.copy_npub))
+                }
+            }
+        }
+    }
+}
+
+private val BANNER_HEIGHT = 168.dp
+private val AVATAR_SIZE = 96.dp
+private val AVATAR_OVERLAP = 48.dp

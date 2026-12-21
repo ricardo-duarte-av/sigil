@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reposted_by">%1$s reposted</string>
+    <string name="replying">Reply</string>
+    <string name="quoted_note">Quoted note</string>
+    <string name="repost_loading">Loading the reposted note…</string>
+    <string name="time_now">now</string>
+    <string name="time_minutes">%1$dm</string>
+    <string name="time_hours">%1$dh</string>
+    <string name="time_days">%1$dd</string>
+</resources>

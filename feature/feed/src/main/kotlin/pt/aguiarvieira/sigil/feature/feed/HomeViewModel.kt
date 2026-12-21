@@ -1,0 +1,141 @@
+package pt.aguiarvieira.sigil.feature.feed
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.NostrRefresh
+import pt.aguiarvieira.sigil.core.data.NostrRepository
+import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import javax.inject.Inject
+
+enum class Feed { Following, Global }
+
+data class HomeState(
+    val feed: Feed = Feed.Following,
+    val notes: List<Note> = emptyList(),
+    val refreshing: Boolean = false,
+    /** True until the first refresh of this feed has finished, so empty means "nothing yet". */
+    val loading: Boolean = true,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+@HiltViewModel
+class HomeViewModel
+    @Inject
+    constructor(
+        accounts: AccountStore,
+        private val repository: NostrRepository,
+        private val refresh: NostrRefresh,
+    ) : ViewModel() {
+        private val account = accounts.account.map { it?.key }.distinctUntilChanged()
+        private val feed = MutableStateFlow(Feed.Following)
+        private val limit = MutableStateFlow(PAGE)
+        private val status = MutableStateFlow(Status())
+
+        private data class Status(
+            val refreshing: Boolean = false,
+            val refreshed: Set<Feed> = emptySet(),
+        )
+
+        private val notes =
+            combine(account, feed, limit) { key, feed, limit -> Triple(key, feed, limit) }
+                .flatMapLatest { (key, feed, limit) ->
+                    when {
+                        feed == Feed.Global -> repository.globalFeed(limit)
+                        key != null -> repository.homeFeed(key, limit)
+                        else -> flowOf(emptyList())
+                    }
+                }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+        val state: StateFlow<HomeState> =
+            combine(feed, notes, status) { feed, notes, status ->
+                HomeState(
+                    feed = feed,
+                    notes = notes,
+                    refreshing = status.refreshing,
+                    loading = feed !in status.refreshed,
+                )
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeState())
+
+        init {
+            refresh()
+            // Live: new notes from followed authors while the app is open.
+            viewModelScope.launch {
+                account.filterNotNull().collectLatest { key ->
+                    refresh.liveHome(key, sinceSeconds = System.currentTimeMillis() / MILLIS).collect {}
+                }
+            }
+            // Names and pictures for authors the cache doesn't know yet.
+            viewModelScope.launch {
+                notes
+                    .map { list -> list.flatMap { listOfNotNull(it, it.reposted) }.filter { it.authorName == null } }
+                    .map { list -> list.map { it.author.hex }.toSet() }
+                    .distinctUntilChanged()
+                    .debounce(PROFILE_DEBOUNCE_MS)
+                    .collect { missing -> runCatching { refresh.syncMissingProfiles(missing) } }
+            }
+        }
+
+        fun select(feed: Feed) {
+            if (this.feed.value == feed) return
+            this.feed.value = feed
+            limit.value = PAGE
+            if (feed !in status.value.refreshed) refresh()
+        }
+
+        fun refresh() {
+            if (status.value.refreshing) return
+            val target = feed.value
+            status.update { it.copy(refreshing = true) }
+            viewModelScope.launch {
+                try {
+                    when (target) {
+                        Feed.Following -> {
+                            account.first()?.let { key ->
+                                refresh.syncAccount(key)
+                                refresh.syncHome(key)
+                            }
+                        }
+
+                        Feed.Global -> {
+                            refresh.syncGlobal()
+                        }
+                    }
+                } finally {
+                    status.update { it.copy(refreshing = false, refreshed = it.refreshed + target) }
+                }
+            }
+        }
+
+        /** The list is near its end: show more of what the cache holds. */
+        fun loadMore() {
+            if (state.value.notes.size >= limit.value) limit.update { it + PAGE }
+        }
+
+        private companion object {
+            const val PAGE = 60
+            const val STOP_TIMEOUT_MS = 5_000L
+            const val PROFILE_DEBOUNCE_MS = 600L
+            const val MILLIS = 1000L
+        }
+    }

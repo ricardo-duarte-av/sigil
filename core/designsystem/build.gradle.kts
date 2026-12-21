@@ -15,5 +15,8 @@ dependencies {
     api(libs.androidx.compose.animation)
     api(libs.androidx.compose.material.icons.extended)
     implementation(libs.material.kolor)
+    api(libs.coil.compose)
+    // Registers Coil's OkHttp network fetcher through the service loader.
+    implementation(libs.coil.network.okhttp)
     implementation(projects.core.nostr)
 }

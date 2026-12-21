@@ -71,6 +71,11 @@ android {
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.nostr)
+    implementation(projects.core.data)
+    implementation(projects.feature.onboarding)
+    implementation(projects.feature.feed)
+    implementation(projects.feature.profile)
+    implementation(projects.feature.thread)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

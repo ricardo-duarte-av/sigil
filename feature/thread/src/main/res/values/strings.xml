@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_title">Thread</string>
+    <string name="back">Back</string>
+    <string name="thread_not_found">This note hasn\'t arrived from any relay yet.</string>
+</resources>

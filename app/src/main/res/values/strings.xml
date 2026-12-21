@@ -6,13 +6,6 @@
     <string name="nav_messages">Messages</string>
     <string name="nav_notifications">Notifications</string>
     <string name="nav_profile">Profile</string>
-    <string name="feed_following">Following</string>
-    <string name="feed_global">Global</string>
-    <string name="feed_lists">Lists</string>
-    <string name="action_compose">Compose</string>
-    <string name="action_search">Search</string>
-    <string name="action_relays">Relays</string>
     <string name="coming_soon">Arriving in a later milestone</string>
-    <string name="home_preview_title">Every account gets a sigil</string>
-    <string name="home_preview_body">A shape and colour derived from its public key. Press one to see it morph.</string>
+    <string name="relays_title">Relays</string>
 </resources>
