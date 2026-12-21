@@ -55,7 +55,7 @@ Sources: [nostr-protocol/nips](https://github.com/nostr-protocol/nips).
 - **Bootstrap set** = the two self-hosted relays. They are the defaults for reading, writing and DM inbox, editable in settings.
 - **Outbox model (NIP-65):** to read someone, fetch their kind-10002 list and query *their* write relays. Publish to the user's own write relays plus the read relays of anyone mentioned. A relay-selection step picks the smallest set of relays that covers the follow list, capped at N connections.
 - The self-hosted relays also act as **backup/aggregator**: everything the user publishes, and the events they interact with, is mirrored there, so the history survives public relays dropping data.
-- **Relay software:** the client only needs NIP-01; NIP-11/42/50 are nice to have. A Go relay (e.g. built on `khatru`) is fine. If the two relays should mirror each other, pick one with NIP-77 negentropy sync (strfry has it built in) or run a sync job between them.
+- **Relay software: strfry** on both servers. The two relays mirror each other through `strfry sync` / `strfry router`, using NIP-77 negentropy. The client only needs NIP-01. NIP-11 is used by the relay screen, and NIP-50 search is used only if a search plugin is added.
 
 ---
 
@@ -69,7 +69,7 @@ Sources: [nostr-protocol/nips](https://github.com/nostr-protocol/nips).
 | rust-nostr `nostr-sdk` (UniFFI bindings) | Complete, includes its own relay pool and DB | Native `.so` per ABI (~10+ MB). Foreign-language debugging. Less idiomatic coroutines |
 | Write our own | Full control | Crypto (Schnorr, NIP-44) is easy to get wrong. Months of work |
 
-**Recommendation:** use Quartz for **event model, crypto and signing** only, and write **our own relay pool and event store**. The pool and store are where client behaviour and UX live, and owning them keeps the outbox model, backpressure and caching under our control. Quartz is wrapped behind a thin `:core:nostr` facade so it can be replaced.
+**Decision:** use Quartz (`com.vitorpamplona.quartz`) for **event model, crypto and signing** only, and write **our own relay pool and event store**. The pool and store are where client behaviour and UX live, and owning them keeps the outbox model, backpressure and caching under our control. Quartz is wrapped behind a thin `:core:nostr` facade so it can be replaced.
 
 ### 3.2 Modules
 
@@ -174,21 +174,21 @@ The workflow follows the pattern already proven in `xmuks` (and `jellymusic`): o
 |---|---|
 | Push to any branch, or a PR | `build`: spotless/ktlint + detekt + lint + warning-free compile, unit + Roborazzi screenshot tests, assemble debug/release APK + AAB, upload artifacts |
 | Push to **`main`** | + `prerelease`: GitHub **pre-release** `build-<run_number>` with the APKs attached. It is marked pre-release, so it never shadows a real version. Old `build-*` pre-releases are pruned so only the last 10 remain |
-| Tag **`vX.Y.Z`** | + `verify-tag` (the tag must equal `sigil.versionName` in `gradle.properties`) → `play` (AAB to the **internal** track, `status: completed`, with the R8 mapping) + `release` (GitHub Release, APKs named `sigil-vX.Y.Z-{release,debug}.apk`, notes from `scripts/release-notes.sh`) |
+| Tag **`vX.Y.Z`** | + `verify-tag` (the tag must equal `sigil.versionName` in `gradle.properties`) → `release` (GitHub Release, APKs named `sigil-vX.Y.Z-{release,debug}.apk`, notes from `scripts/release-notes.sh`) |
 
 Details carried over from xmuks:
 - **Concurrency** is keyed by commit SHA, and only tag runs cancel (`cancel-in-progress: ${{ github.ref_type == 'tag' }}`). A release run is never killed by its branch twin.
 - **Versioning** lives in `gradle.properties`: `sigil.versionName` and `sigil.versionCode`. A release is a commit that bumps both, followed by the `v*` tag. Pre-release builds from `main` use the same versionCode and add `-build.<run>` to the name. They are not uploaded to Play, so the code cannot collide.
 - **Android SDK** comes from the composite action `.github/actions/android-sdk`: a recent cmdline-tools build that can see API 37.x, cached.
-- **Play upload** uses `r0adkll/upload-google-play@v1` directly. Gradle Play Publisher is not used because it is incompatible with AGP 9.
+- **Google Play is deferred.** The AAB is still built and kept as a CI artifact, so adding the `play` job later is a copy of xmuks' job: `r0adkll/upload-google-play@v1`, internal track, `status: completed`. Gradle Play Publisher is not used because it is incompatible with AGP 9.
 - **Signing:** the release is unsigned (with a warning) when the secrets are missing, so forks and PRs still build.
-- The Play and release jobs only run when `github.repository_owner == 'ricardo-duarte-av'`.
+- The release jobs only run when `github.repository_owner == 'ricardo-duarte-av'`.
 
 ### 5.2 Required secrets
 The names match the other apps, so the setup is the same:
-`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON_BASE64` (raw JSON is also accepted).
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Later, for Play: `PLAY_SERVICE_ACCOUNT_JSON_BASE64`.
 
-### 5.3 One-time manual steps (cannot be automated)
+### 5.3 Later: Play Store one-time manual steps (cannot be automated)
 1. Create `pt.aguiarvieira.sigil` in the Play Console and **upload the first AAB by hand** (from the CI artifact). The Play API refuses uploads for an app with no release.
 2. Give the existing service account release rights on the new app.
 3. Complete the store listing, data-safety form and content rating. Nostr is user-generated content, so Play policy requires report/mute. NIP-56 reports + the NIP-51 mute list cover it.
@@ -204,7 +204,7 @@ The names match the other apps, so the setup is the same:
 | **M2 – Write** | Compose, reply, react, repost, follow/unfollow, publish queue, NIP-65 outbox |
 | **M3 – Messages** | NIP-17 DMs (NIP-44/59), notifications tab, periodic sync |
 | **M4 – Media & polish** | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts |
-| **v1.0** | Tagged release on the Play internal track |
+| **v1.0** | Tagged GitHub release. Play internal track once Play is enabled |
 | **v1.x** | Zaps (NIP-57 + NWC), lists, long-form read-only, UnifiedPush |
 
 ---
@@ -213,6 +213,7 @@ The names match the other apps, so the setup is the same:
 1. **Release number** = git tag `vX.Y.Z`. The tag must match `sigil.versionName`.
 2. **Application ID** = `pt.aguiarvieira.sigil`, minSdk 28, target/compile SDK 37.
 3. **GitHub pre-releases** come only from pushes to `main`. Other branches and PRs build and test without releasing.
-4. **Play track** = internal, published live (`status: completed`).
+4. **Distribution = GitHub Releases only for now.** Play comes later, on the internal track, published live (`status: completed`).
 5. **Relays are public.** Onboarding needs no NIP-42 whitelist step. The two self-hosted relays are the default bootstrap/write/DM relays, and NIP-42 AUTH is still supported for any relay that asks for it.
-6. **Relay software:** any NIP-01-compliant relay works with the client. A Go relay (e.g. one built on `khatru`) is fine. Optional nice-to-haves on the relay side: NIP-11, NIP-42, NIP-50 (search) and NIP-77 (negentropy) for relay-to-relay sync.
+6. **Relay software = strfry** on both servers, synced through negentropy (NIP-77).
+7. **Protocol library = Quartz.** It is pure Kotlin (no native libs, smaller APK), proven in Amethyst, and already covers NIP-44/59/17/46/55/49. rust-nostr's main advantages, its built-in pool and DB, are the parts we write ourselves.
