@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AssistChip
@@ -31,9 +33,12 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,10 +57,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.NoteContent
+import pt.aguiarvieira.sigil.core.ui.WriteMessage
+import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /**
  * A profile: banner, the sigil-shaped avatar (it rounds into a circle while pressed), name,
@@ -68,11 +77,23 @@ fun ProfileRoute(
     onBack: (() -> Unit)?,
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
+    onReply: (Note) -> Unit,
+    onQuote: (Note) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
+    val snackbar = LocalSnackbar.current
+    val messages =
+        mapOf(
+            WriteMessage.ReadOnly to stringResource(R.string.follow_read_only),
+            WriteMessage.Queued to stringResource(R.string.follow_queued),
+            WriteMessage.Failed to stringResource(R.string.follow_failed),
+            WriteMessage.Reposted to "",
+        )
+    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) } }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -101,12 +122,13 @@ fun ProfileRoute(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "header") { Header(state, onOpenProfile, onOpenNote) }
+            item(key = "header") { Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow) }
             items(state.notes, key = { it.id }) { note ->
                 NoteCard(
                     note = note,
                     onOpenNote = onOpenNote,
                     onOpenProfile = { if (it != state.key) onOpenProfile(it) },
+                    interactions = interactions,
                     modifier = Modifier.padding(horizontal = 12.dp).animateItem(),
                 )
             }
@@ -135,6 +157,7 @@ private fun Header(
     state: ProfileState,
     onOpenProfile: (PublicKey) -> Unit,
     onOpenNote: (String, PublicKey?) -> Unit,
+    onToggleFollow: () -> Unit,
 ) {
     val profile = state.profile
     val clipboard = LocalClipboard.current
@@ -175,6 +198,7 @@ private fun Header(
                     modifier = Modifier.clickable(interactionSource = avatarPress, indication = null) {},
                 )
             }
+            if (!state.isOwn) FollowButton(state, onToggleFollow)
             Text(
                 profile?.name ?: state.key.shortNpub,
                 style = MaterialTheme.typography.headlineMediumEmphasized,
@@ -230,6 +254,29 @@ private fun Header(
                 }
             }
         }
+    }
+}
+
+/** Follow / Following: a toggle button, so its shape morphs between the two states. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FollowButton(
+    state: ProfileState,
+    onToggle: () -> Unit,
+) {
+    ToggleButton(
+        checked = state.followed,
+        onCheckedChange = { onToggle() },
+        enabled = !state.followBusy,
+        icon = {
+            Icon(
+                if (state.followed) Icons.Filled.Check else Icons.Filled.PersonAdd,
+                contentDescription = null,
+                modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+            )
+        },
+    ) {
+        Text(stringResource(if (state.followed) R.string.following else R.string.follow))
     }
 }
 

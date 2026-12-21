@@ -45,12 +45,18 @@ data class ProfileEntity(
     val website: String?,
 )
 
-/** The newest kind-3 follow list per author: followed pubkeys, newline-separated. */
+/**
+ * The newest kind-3 follow list per author: followed pubkeys, newline-separated, plus the event's
+ * full [tags] and [content] so a follow or unfollow can rewrite the list without dropping anything
+ * another client put there.
+ */
 @Entity(tableName = "follow_lists")
 data class FollowListEntity(
     @PrimaryKey val pubkey: String,
     val createdAt: Long,
     val follows: String,
+    val tags: String,
+    val content: String,
 )
 
 /** The newest NIP-65 relay list (kind 10002) per author: relay URLs, newline-separated. */
@@ -60,4 +66,27 @@ data class RelayListEntity(
     val createdAt: Long,
     val read: String,
     val write: String,
+)
+
+/** A NIP-25 reaction (kind 7) to a note. */
+@Entity(tableName = "reactions", indices = [Index("noteId"), Index("pubkey", "noteId")])
+data class ReactionEntity(
+    @PrimaryKey val id: String,
+    val pubkey: String,
+    val noteId: String,
+    val content: String,
+    val createdAt: Long,
+)
+
+/**
+ * An event this app signed that no relay has accepted yet: the publish queue. [relays] are the
+ * ones it should go to, newline-separated. Retried until a relay takes it or it runs out of tries.
+ */
+@Entity(tableName = "outbox")
+data class OutboxEntity(
+    @PrimaryKey val id: String,
+    val json: String,
+    val relays: String,
+    val createdAt: Long,
+    val attempts: Int,
 )

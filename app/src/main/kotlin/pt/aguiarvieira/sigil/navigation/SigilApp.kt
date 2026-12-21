@@ -1,14 +1,26 @@
 package pt.aguiarvieira.sigil.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -16,8 +28,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.R
+import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
+import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
@@ -43,9 +59,52 @@ fun SigilApp(
         if (!onOwnProfileTab) backStack.add(UserKey(key.hex))
     }
     val back: () -> Unit = { backStack.pop() }
+    val reply: (Note) -> Unit = { backStack.add(ComposeKey(replyTo = it.id)) }
+    val quote: (Note) -> Unit = { backStack.add(ComposeKey(quote = it.id, quoteAuthor = it.author.hex)) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
+    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+        Box(modifier) {
+            Shell(backStack, current, account, Routes(openNote, openProfile, back, reply, quote, notify))
+            SnackbarHost(
+                snackbar,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(bottom = SNACKBAR_LIFT),
+            )
+        }
+    }
+}
+
+/** Where screens can send the user, shared by every route. */
+private class Routes(
+    val openNote: (String, PublicKey?) -> Unit,
+    val openProfile: (PublicKey) -> Unit,
+    val back: () -> Unit,
+    val reply: (Note) -> Unit,
+    val quote: (Note) -> Unit,
+    val notify: (String) -> Unit,
+)
+
+@Suppress("LongMethod") // The app's one wiring point: every route meets here.
+@Composable
+private fun Shell(
+    backStack: NavBackStack<NavKey>,
+    current: TopLevel,
+    account: PublicKey,
+    routes: Routes,
+) {
+    val openNote = routes.openNote
+    val openProfile = routes.openProfile
+    val back = routes.back
+    val reply = routes.reply
+    val quote = routes.quote
+    val notify = routes.notify
     NavigationSuiteScaffold(
-        modifier = modifier,
+        modifier = Modifier,
         navigationItems = {
             TopLevel.entries.forEach { destination ->
                 val selected = destination == current
@@ -83,13 +142,23 @@ fun SigilApp(
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
                             onOpenRelays = { backStack.add(RelaysKey) },
+                            onCompose = { backStack.add(ComposeKey()) },
+                            onReply = reply,
+                            onQuote = quote,
                         )
                     }
                     entry<ExploreKey> { PlaceholderScreen(TopLevel.Explore) }
                     entry<MessagesKey> { PlaceholderScreen(TopLevel.Messages) }
                     entry<NotificationsKey> { PlaceholderScreen(TopLevel.Notifications) }
                     entry<ProfileKey> {
-                        ProfileRoute(key = account, onBack = null, onOpenNote = openNote, onOpenProfile = openProfile)
+                        ProfileRoute(
+                            key = account,
+                            onBack = null,
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote,
+                        )
                     }
                     entry<NoteKey> { key ->
                         ThreadRoute(
@@ -98,18 +167,40 @@ fun SigilApp(
                             onBack = back,
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote,
                         )
                     }
                     entry<UserKey> { key ->
                         PublicKey.parse(key.pubkey)?.let {
-                            ProfileRoute(key = it, onBack = back, onOpenNote = openNote, onOpenProfile = openProfile)
+                            ProfileRoute(
+                                key = it,
+                                onBack = back,
+                                onOpenNote = openNote,
+                                onOpenProfile = openProfile,
+                                onReply = reply,
+                                onQuote = quote,
+                            )
                         }
                     }
                     entry<RelaysKey> { PlaceholderScreen(Icons.Outlined.Hub, R.string.relays_title) }
+                    entry<ComposeKey> { key ->
+                        ComposeRoute(
+                            replyTo = key.replyTo,
+                            quote = key.quote,
+                            quoteAuthor = key.quoteAuthor,
+                            onDone = { message ->
+                                back()
+                                message?.let(notify)
+                            },
+                        )
+                    }
                 },
         )
     }
 }
+
+private val SNACKBAR_LIFT = 88.dp
 
 private fun NavBackStack<NavKey>.pop() {
     if (size > 1) removeAt(lastIndex)

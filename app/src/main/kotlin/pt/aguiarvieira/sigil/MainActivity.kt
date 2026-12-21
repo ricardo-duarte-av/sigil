@@ -32,7 +32,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     is RootState.SignedIn -> {
-                        SigilApp(account = current.key)
+                        SignerBridge(root.signerLauncher(current.account))
+                        SigilApp(account = current.account.key)
                     }
                 }
             }

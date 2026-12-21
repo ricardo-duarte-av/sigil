@@ -6,4 +6,9 @@
     <string name="following_count">%1$d following</string>
     <string name="profile_no_notes">No notes from this account have arrived yet.</string>
     <string name="read_only_badge">Read-only</string>
+    <string name="follow">Follow</string>
+    <string name="following">Following</string>
+    <string name="follow_read_only">This account is read-only. Sign in with a signer app to follow people.</string>
+    <string name="follow_queued">No relay answered. The change is queued and will be retried.</string>
+    <string name="follow_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
 </resources>

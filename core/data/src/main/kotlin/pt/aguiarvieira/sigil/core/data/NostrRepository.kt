@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.core.data
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -50,6 +51,15 @@ class NostrRepository
             author: PublicKey,
             limit: Int,
         ): Flow<List<Note>> = dao.byAuthor(author.hex, limit).map { rows -> rows.mapNotNull { it.toNote() } }
+
+        /** One note, or null until it has arrived. */
+        fun note(id: String): Flow<Note?> = dao.note(id).map { it?.toNote() }
+
+        /** Ids of the notes [account] has liked, and of those it has reposted. */
+        fun interactions(account: PublicKey): Flow<Interactions> =
+            combine(dao.reactedBy(account.hex), dao.repostedBy(account.hex)) { liked, reposted ->
+                Interactions(liked.toSet(), reposted.toSet())
+            }
 
         fun profile(key: PublicKey): Flow<Profile?> = dao.profile(key.hex).map { it?.toProfile() }
 

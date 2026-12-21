@@ -6,10 +6,17 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
@@ -18,7 +25,10 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.NoteInteractionsViewModel
+import pt.aguiarvieira.sigil.core.ui.WriteMessage
 
 data class ProfileState(
     val key: PublicKey,
@@ -28,8 +38,13 @@ data class ProfileState(
     val isOwn: Boolean = false,
     val readOnly: Boolean = false,
     val loading: Boolean = true,
+    /** Whether the signed-in account follows this one. */
+    val followed: Boolean = false,
+    /** A follow or unfollow is being signed and sent. */
+    val followBusy: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = ProfileViewModel.Factory::class)
 class ProfileViewModel
     @AssistedInject
@@ -38,28 +53,58 @@ class ProfileViewModel
         repository: NostrRepository,
         private val refresh: NostrRefresh,
         private val accounts: AccountStore,
+        private val actions: NostrActions,
     ) : ViewModel() {
         private val key = requireNotNull(PublicKey.parse(keyHex)) { "Not a public key: $keyHex" }
         private val loading = MutableStateFlow(true)
+        private val followBusy = MutableStateFlow(false)
+        private val _messages = Channel<WriteMessage>(Channel.BUFFERED)
+        val messages: Flow<WriteMessage> = _messages.receiveAsFlow()
+
+        private val followedByMe =
+            accounts.account.flatMapLatest { account ->
+                if (account == null) flowOf(false) else repository.follows(account.key).map { key.hex in it }
+            }
+
+        private val content =
+            combine(repository.profile(key), repository.notesBy(key, NOTES_LIMIT), repository.follows(key)) {
+                profile,
+                notes,
+                follows,
+                ->
+                ProfileState(key = key, profile = profile, notes = notes, following = follows.size)
+            }
 
         val state: StateFlow<ProfileState> =
             combine(
-                repository.profile(key),
-                repository.notesBy(key, NOTES_LIMIT),
-                repository.follows(key),
+                content,
                 accounts.account,
                 loading,
-            ) { profile, notes, follows, account, loading ->
-                ProfileState(
-                    key = key,
-                    profile = profile,
-                    notes = notes,
-                    following = follows.size,
+                followedByMe,
+                followBusy,
+            ) { base, account, loading, followed, busy ->
+                base.copy(
                     isOwn = account?.key == key,
                     readOnly = account?.key == key && account.signer == Signer.ReadOnly,
                     loading = loading,
+                    followed = followed,
+                    followBusy = busy,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ProfileState(key))
+
+        fun toggleFollow() {
+            if (followBusy.value) return
+            val follow = !state.value.followed
+            followBusy.value = true
+            viewModelScope.launch {
+                val message =
+                    NoteInteractionsViewModel.writeAndReport(done = null) {
+                        if (follow) actions.follow(key) else actions.unfollow(key)
+                    }
+                followBusy.value = false
+                message?.let { _messages.send(it) }
+            }
+        }
 
         init {
             viewModelScope.launch {

@@ -50,8 +50,10 @@ interface NostrDao {
 
     @Query(
         """
-        INSERT INTO follow_lists (pubkey, createdAt, follows) VALUES (:pubkey, :createdAt, :follows)
-        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, follows = excluded.follows
+        INSERT INTO follow_lists (pubkey, createdAt, follows, tags, content)
+        VALUES (:pubkey, :createdAt, :follows, :tags, :content)
+        ON CONFLICT(pubkey) DO UPDATE SET
+            createdAt = excluded.createdAt, follows = excluded.follows, tags = excluded.tags, content = excluded.content
         WHERE excluded.createdAt > follow_lists.createdAt
         """,
     )
@@ -59,6 +61,8 @@ interface NostrDao {
         pubkey: String,
         createdAt: Long,
         follows: String,
+        tags: String,
+        content: String,
     )
 
     @Query(
@@ -120,6 +124,35 @@ interface NostrDao {
 
     @Query("SELECT rootId FROM notes WHERE id = :id")
     suspend fun rootOf(id: String): String?
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun noteEntity(id: String): NoteEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertReaction(reaction: ReactionEntity)
+
+    /** Notes [pubkey] has reacted to. */
+    @Query("SELECT DISTINCT noteId FROM reactions WHERE pubkey = :pubkey")
+    fun reactedBy(pubkey: String): Flow<List<String>>
+
+    /** Notes [pubkey] has reposted. */
+    @Query("SELECT DISTINCT repostedId FROM notes WHERE pubkey = :pubkey AND repostedId IS NOT NULL")
+    fun repostedBy(pubkey: String): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueue(event: OutboxEntity)
+
+    @Query("SELECT * FROM outbox ORDER BY createdAt ASC")
+    suspend fun outbox(): List<OutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun outboxSize(): Flow<Int>
+
+    @Query("DELETE FROM outbox WHERE id = :id")
+    suspend fun dequeue(id: String)
+
+    @Query("UPDATE outbox SET attempts = attempts + 1 WHERE id = :id")
+    suspend fun countAttempt(id: String)
 
     @Query("SELECT MAX(createdAt) FROM notes WHERE pubkey IN (:authors)")
     suspend fun newestBy(authors: List<String>): Long?

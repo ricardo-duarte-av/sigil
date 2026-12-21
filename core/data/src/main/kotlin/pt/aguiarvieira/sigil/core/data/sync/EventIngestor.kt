@@ -9,6 +9,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
+import pt.aguiarvieira.sigil.core.database.ReactionEntity
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,7 +43,13 @@ class EventIngestor
                             .filter(::isHexKey)
                             .distinct()
                             .joinToString("\n"),
+                        tagsToJson(event.tags),
+                        event.content,
                     )
+                }
+
+                KIND_REACTION -> {
+                    ingestReaction(event)
                 }
 
                 KIND_REPOST, KIND_GENERIC_REPOST -> {
@@ -85,6 +92,12 @@ class EventIngestor
             val inner = event.content.takeIf { it.startsWith("{") }?.let { Event.fromJsonOrNull(it) } ?: return
             val isTheTarget = inner.id == repostedId && inner.kind == KIND_NOTE
             if (isTheTarget && inner.verify()) ingest(inner)
+        }
+
+        /** NIP-25: the reacted-to note is the last `e` tag. */
+        private suspend fun ingestReaction(event: Event) {
+            val noteId = Nip10.tagValues(event.tags, "e").lastOrNull()?.takeIf(::isHexKey) ?: return
+            dao.insertReaction(ReactionEntity(event.id, event.pubKey, noteId, event.content, event.createdAt))
         }
 
         private suspend fun ingestRelayList(event: Event) {
@@ -139,6 +152,7 @@ class EventIngestor
             const val KIND_NOTE = 1
             const val KIND_FOLLOWS = 3
             const val KIND_REPOST = 6
+            const val KIND_REACTION = 7
             const val KIND_GENERIC_REPOST = 16
             const val KIND_RELAY_LIST = 10002
 

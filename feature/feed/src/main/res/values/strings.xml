@@ -8,5 +8,4 @@
     <string name="action_relays">Relays</string>
     <string name="feed_empty_following">Nothing here yet. Notes from people you follow appear once relays answer, so pull to refresh. If you follow nobody, try Global.</string>
     <string name="feed_empty_global">Waiting for relays… pull to refresh.</string>
-    <string name="compose_coming">Posting arrives in the next milestone.</string>
 </resources>

@@ -30,8 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
+import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /** A note in its thread: the root first, replies in time order, the opened note emphasized. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -42,12 +44,15 @@ fun ThreadRoute(
     onBack: () -> Unit,
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
+    onReply: (Note) -> Unit,
+    onQuote: (Note) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ThreadViewModel =
         hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(key = noteId) { it.create(noteId, author) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -80,6 +85,7 @@ fun ThreadRoute(
                     onOpenNote = { id, by -> if (id != state.focusId) onOpenNote(id, by) },
                     onOpenProfile = onOpenProfile,
                     emphasized = note.id == state.focusId,
+                    interactions = interactions,
                     modifier = Modifier.animateItem(),
                 )
             }

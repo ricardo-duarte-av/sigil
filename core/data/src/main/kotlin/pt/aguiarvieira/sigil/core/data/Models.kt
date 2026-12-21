@@ -18,6 +18,12 @@ data class Note(
     val reposted: Note?,
 )
 
+/** What the signed-in account has already done to notes, by note id. */
+data class Interactions(
+    val liked: Set<String> = emptySet(),
+    val reposted: Set<String> = emptySet(),
+)
+
 data class Profile(
     val key: PublicKey,
     /** Display name, falling back to the plain name. */

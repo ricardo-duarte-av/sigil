@@ -76,6 +76,8 @@ dependencies {
     implementation(projects.feature.feed)
     implementation(projects.feature.profile)
     implementation(projects.feature.thread)
+    implementation(projects.feature.compose)
+    implementation(projects.core.ui)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

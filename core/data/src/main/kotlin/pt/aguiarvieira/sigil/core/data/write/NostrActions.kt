@@ -1,0 +1,119 @@
+package pt.aguiarvieira.sigil.core.data.write
+
+import com.vitorpamplona.quartz.nip01Core.core.Event
+import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
+import kotlinx.coroutines.flow.first
+import pt.aguiarvieira.sigil.core.data.NostrRefresh
+import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REACTION
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REPOST
+import pt.aguiarvieira.sigil.core.database.NostrDao
+import pt.aguiarvieira.sigil.core.database.NoteEntity
+import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What the signed-in account can do: post, reply, react, repost, follow and unfollow. Each builds
+ * the event (NIP-01/10/18/25/02 tags), has the account's signer sign it, and hands it to [Publisher].
+ *
+ * @throws ReadOnlyAccountException for an account added with only a public key.
+ */
+@Singleton
+class NostrActions
+    @Inject
+    constructor(
+        private val accounts: AccountStore,
+        private val signers: SignerProvider,
+        private val dao: NostrDao,
+        private val publisher: Publisher,
+        private val refresh: NostrRefresh,
+    ) {
+        /** A new note, or a reply to [replyToId] when given. */
+        suspend fun post(
+            content: String,
+            replyToId: String? = null,
+        ): PublishOutcome {
+            val parent = replyToId?.let { dao.noteEntity(it) }
+            val tags = NoteTags.forContent(content) + (parent?.let(NoteTags::replyTo) ?: emptyList())
+            return sign(KIND_NOTE, NoteTags.distinctTags(tags), content)
+        }
+
+        /** NIP-25 "+" (a like) on [noteId]. */
+        suspend fun react(noteId: String): PublishOutcome {
+            val note = dao.noteEntity(noteId) ?: error("Unknown note $noteId")
+            val tags =
+                listOf(
+                    listOf("e", note.id, "", note.pubkey),
+                    listOf("p", note.pubkey),
+                    listOf("k", note.kind.toString()),
+                )
+            return sign(KIND_REACTION, tags, "+")
+        }
+
+        /** NIP-18 repost of [noteId], carrying the note itself so readers needn't fetch it. */
+        suspend fun repost(noteId: String): PublishOutcome {
+            val note = dao.noteEntity(noteId) ?: error("Unknown note $noteId")
+            val tags = listOf(listOf("e", note.id, ""), listOf("p", note.pubkey))
+            return sign(KIND_REPOST, tags, note.toEvent().toJson())
+        }
+
+        suspend fun follow(key: PublicKey) = editFollows { tags -> tags + listOf(listOf("p", key.hex)) }
+
+        suspend fun unfollow(key: PublicKey) = editFollows { tags -> tags.filterNot { it.isPTagFor(key.hex) } }
+
+        /**
+         * Rewrites the follow list. A kind-3 event replaces the whole list, so it starts from the
+         * newest one the relays have (fetched first), keeping every tag and the content it had.
+         */
+        private suspend fun editFollows(edit: (List<List<String>>) -> List<List<String>>): PublishOutcome {
+            val account = accounts.account.first() ?: throw ReadOnlyAccountException()
+            refresh.syncAccount(account.key)
+            val current = dao.followListNow(account.key.hex)
+            val tags = current?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty()
+            val edited = NoteTags.distinctTags(edit(tags))
+            return sign(KIND_FOLLOWS, edited, current?.content.orEmpty())
+        }
+
+        private suspend fun sign(
+            kind: Int,
+            tags: List<List<String>>,
+            content: String,
+        ): PublishOutcome {
+            val signer = signer()
+            val event =
+                signer.sign<Event>(
+                    createdAt = System.currentTimeMillis() / MILLIS,
+                    kind = kind,
+                    tags = tags.map { it.toTypedArray() }.toTypedArray(),
+                    content = content,
+                )
+            return publisher.publish(event)
+        }
+
+        private suspend fun signer(): NostrSigner {
+            val account = accounts.account.first() ?: throw ReadOnlyAccountException()
+            return signers.signerFor(account) ?: throw ReadOnlyAccountException()
+        }
+
+        private fun List<String>.isPTagFor(hex: String) = size > 1 && this[0] == "p" && this[1] == hex
+
+        private fun NoteEntity.toEvent(): Event =
+            Event(
+                id = id,
+                pubKey = pubkey,
+                createdAt = createdAt,
+                kind = kind,
+                tags = EventIngestor.tagsFromJson(tags).map { it.toTypedArray() }.toTypedArray(),
+                content = content,
+                sig = sig,
+            )
+
+        private companion object {
+            const val MILLIS = 1000L
+        }
+    }

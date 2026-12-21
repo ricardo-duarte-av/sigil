@@ -46,4 +46,4 @@ Compose:
     active: true
   CompositionLocalAllowlist:
     active: true
-    allowedCompositionLocals: []
+    allowedCompositionLocals: [LocalSnackbar]

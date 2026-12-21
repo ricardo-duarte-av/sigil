@@ -8,4 +8,12 @@
     <string name="time_minutes">%1$dm</string>
     <string name="time_hours">%1$dh</string>
     <string name="time_days">%1$dd</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_repost">Repost</string>
+    <string name="action_quote">Quote</string>
+    <string name="action_like">Like</string>
+    <string name="message_read_only">This account is read-only. Sign in with a signer app to post and react.</string>
+    <string name="message_queued">No relay answered. It\'s queued and will be retried.</string>
+    <string name="message_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="message_reposted">Reposted</string>
 </resources>

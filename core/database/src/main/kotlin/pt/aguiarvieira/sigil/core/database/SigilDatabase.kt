@@ -9,8 +9,15 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 
 @Database(
-    entities = [NoteEntity::class, ProfileEntity::class, FollowListEntity::class, RelayListEntity::class],
-    version = 1,
+    entities = [
+        NoteEntity::class,
+        ProfileEntity::class,
+        FollowListEntity::class,
+        RelayListEntity::class,
+        ReactionEntity::class,
+        OutboxEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {

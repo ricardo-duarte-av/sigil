@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ fun NoteCard(
     onOpenProfile: (PublicKey) -> Unit,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    interactions: NoteInteractions? = null,
 ) {
     val shown = if (note.isRepost) note.reposted else note
     Surface(
@@ -52,7 +54,10 @@ fun NoteCard(
         color = with(MaterialTheme.colorScheme) { if (emphasized) surfaceContainerHigh else surfaceContainerLow },
         onClick = { shown?.let { onOpenNote(it.id, it.author) } },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Context(note, emphasized)
             if (shown == null) {
                 Text(
@@ -70,7 +75,21 @@ fun NoteCard(
                     maxLines = if (emphasized) Int.MAX_VALUE else COLLAPSED_LINES,
                 )
             }
+            Footer(shown, interactions)
         }
+    }
+}
+
+/** The action row, or just bottom padding when there is nothing to act on. */
+@Composable
+private fun Footer(
+    note: Note?,
+    interactions: NoteInteractions?,
+) {
+    if (note != null && interactions != null) {
+        NoteActionRow(note, interactions, Modifier.padding(bottom = 4.dp))
+    } else {
+        Spacer(Modifier.height(6.dp))
     }
 }
 

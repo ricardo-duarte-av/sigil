@@ -7,6 +7,7 @@ import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REACTION
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_RELAY_LIST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REPOST
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
@@ -35,6 +36,11 @@ class NostrRefresh
             sync.fetch(
                 DefaultRelays.indexers,
                 listOf(Filter(authors = listOf(account.hex), kinds = ACCOUNT_KINDS)),
+            )
+            // What this account reacted to and reposted, so those buttons show as done.
+            sync.fetch(
+                router.route(listOf(account.hex)).keys,
+                listOf(Filter(authors = listOf(account.hex), kinds = OWN_ACTION_KINDS, limit = OWN_ACTIONS_LIMIT)),
             )
         }
 
@@ -140,5 +146,7 @@ class NostrRefresh
             const val THREAD_LIMIT = 500
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
             val ACCOUNT_KINDS = listOf(KIND_METADATA, KIND_FOLLOWS, KIND_RELAY_LIST)
+            val OWN_ACTION_KINDS = listOf(KIND_REACTION, KIND_REPOST)
+            const val OWN_ACTIONS_LIMIT = 500
         }
     }

@@ -16,3 +16,10 @@ import kotlinx.serialization.Serializable
 
 /** Relay settings (M2). */
 @Serializable data object RelaysKey : NavKey
+
+/** Writing a note: new, a reply to [replyTo], or a quote of [quote] (by [quoteAuthor]). */
+@Serializable data class ComposeKey(
+    val replyTo: String? = null,
+    val quote: String? = null,
+    val quoteAuthor: String? = null,
+) : NavKey

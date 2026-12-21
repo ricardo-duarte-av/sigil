@@ -27,8 +27,6 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -56,8 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
+import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /**
  * Home: a flexible top bar, the Following/Global switch, the feed with pull-to-refresh (the
@@ -69,6 +69,9 @@ fun HomeRoute(
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
     onOpenRelays: () -> Unit,
+    onCompose: () -> Unit,
+    onReply: (Note) -> Unit,
+    onQuote: (Note) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -77,9 +80,8 @@ fun HomeRoute(
     var toolbarExpanded by rememberSaveable { mutableStateOf(true) }
     val listState = rememberLazyListState()
     val pullState = rememberPullToRefreshState()
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val composeComing = stringResource(R.string.compose_coming)
+    val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
 
     val nearEnd by remember {
         derivedStateOf {
@@ -94,7 +96,6 @@ fun HomeRoute(
 
     Scaffold(
         modifier = modifier.nestedScroll(topBarScroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.feed_title)) },
@@ -145,6 +146,7 @@ fun HomeRoute(
                         note = note,
                         onOpenNote = onOpenNote,
                         onOpenProfile = onOpenProfile,
+                        interactions = interactions,
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -155,9 +157,7 @@ fun HomeRoute(
             HorizontalFloatingToolbar(
                 expanded = toolbarExpanded,
                 floatingActionButton = {
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(
-                        onClick = { scope.launch { snackbar.showSnackbar(composeComing) } },
-                    ) {
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) {
                         Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_compose))
                     }
                 },
