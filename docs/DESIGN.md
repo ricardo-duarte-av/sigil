@@ -218,7 +218,7 @@ The names match the other apps, so the setup is the same:
 | **M1 – Read** | Relay pool, Room store, login with npub (read-only) / Amber / bunker, home feed, profiles, threads |
 | **M2 – Write** | Compose, reply, react, repost, follow/unfollow, publish queue, NIP-65 outbox |
 | **M2b – Keys & relays** | NIP-42 AUTH, NIP-65 relay list editor, optional built-in key (create / import / NIP-49 backup / move to signer, §3.5), NIP-46 bunker login |
-| **M3 – Messages** | NIP-17 DMs (NIP-44/59), notifications tab, periodic sync |
+| **M3 – Messages** | NIP-17 DMs (NIP-44/59) with kind-10050 inbox lists, notifications tab with unread badge, periodic background sync (WorkManager) with system notifications |
 | **M4 – Media & polish** | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts |
 | **v1.0** | Tagged GitHub release. Play internal track once Play is enabled |
 | **v1.x** | Zaps (NIP-57 + NWC), lists, long-form read-only, UnifiedPush |
@@ -236,3 +236,5 @@ The names match the other apps, so the setup is the same:
 8. **Default relays** = well-known public indexers and starter relays, not the self-hosted ones. The self-hosted strfry relays are the owner's home relays, set through the owner's NIP-65 list (see §2, Relay strategy).
 9. **Signing key** = a dedicated Sigil keystore (RSA 4096, alias `sigil`), kept outside git in `signing/` and backed up by the owner. CI gets it from secrets. When Play is enabled, upload **this** key to Play App Signing as the app signing key, rather than letting Play generate one. GitHub APKs and Play installs then share one signature and can update each other.
 10. **Built-in key = optional, never the default.** External signers (NIP-55, later NIP-46) stay the recommended path. A built-in Keystore-encrypted key is offered so new users can start without installing a second app. It comes with NIP-49 backup and a "move to signer app" path (§3.5). This replaces the earlier rule that Sigil never stores a private key.
+11. **Private messages = NIP-17 only.** Legacy NIP-04 DMs (kind 4) are neither shown nor sent: they leak who talks to whom. Opened messages are stored in the clear in the app's private database and deleted on sign-out. Gift wraps go to each recipient's kind-10050 inbox, falling back to their NIP-65 read relays when they have none.
+12. **Background work = WorkManager, no push service.** A periodic sync (~15 min) fetches messages and notifications. A built-in key or a bunker decrypts in the background. A signer app's messages wait for Sigil to be on screen, because signer apps can only prompt from the foreground; until then they're announced without content. Real push (UnifiedPush) stays in v1.x.
