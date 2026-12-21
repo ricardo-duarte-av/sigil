@@ -314,22 +314,31 @@ def unwrap(wrap, sec: bytes):
 
 # ---------------------------------------------------------------- relays
 
-async def _publish_one(url, ev):
+async def _publish_one(url, ev, sec=None):
+    """Sends [ev]; a relay's AUTH challenge is answered (with [sec]) only if it refuses with auth-required."""
     try:
         async with websockets.connect(url, open_timeout=8) as ws:
             await ws.send(json.dumps(["EVENT", ev]))
+            challenge, retried = None, False
             while True:
                 msg = json.loads(await asyncio.wait_for(ws.recv(), 8))
-                if msg[0] == "OK" and msg[1] == ev["id"]:
-                    return url, msg[2], msg[3] if len(msg) > 3 else ""
                 if msg[0] == "AUTH":
-                    return url, False, "relay requires AUTH (not supported here)"
+                    challenge = msg[1]
+                elif msg[0] == "OK" and msg[1] == ev["id"]:
+                    note = msg[3] if len(msg) > 3 else ""
+                    if not msg[2] and note.startswith("auth-required") and sec and challenge and not retried:
+                        auth = sign_event(sec, 22242, "", [["relay", url], ["challenge", challenge]])
+                        await ws.send(json.dumps(["AUTH", auth]))
+                        await ws.send(json.dumps(["EVENT", ev]))
+                        retried = True
+                        continue
+                    return url, msg[2], note
     except Exception as e:  # noqa: BLE001 - report every relay's outcome
         return url, False, str(e)
 
 
-async def publish(relays, ev):
-    results = await asyncio.gather(*(_publish_one(u, ev) for u in dict.fromkeys(relays)))
+async def publish(relays, ev, sec=None):
+    results = await asyncio.gather(*(_publish_one(u, ev, sec) for u in dict.fromkeys(relays)))
     for url, ok, note in results:
         print(f"  {'✓' if ok else '✗'} {url} {note}")
     return any(ok for _, ok, _ in results)
@@ -427,9 +436,9 @@ def cmd_dm(args):
     print("to recipient:")
     # --relay given: those plus the recipient's own; otherwise the recipient's, else the starters.
     targets = args.relay + theirs if args.relay else (theirs or STARTERS)
-    ok = asyncio.run(publish(targets, wraps[to]))
+    ok = asyncio.run(publish(targets, wraps[to], sec))
     print("own copy:")
-    asyncio.run(publish(mine, wraps[pubkey_of(sec).hex()]))
+    asyncio.run(publish(mine, wraps[pubkey_of(sec).hex()], sec))
     print("sent" if ok else "NOT delivered to any of the recipient's relays", "- message id", rumor["id"])
 
 
