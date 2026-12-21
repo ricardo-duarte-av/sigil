@@ -265,9 +265,10 @@ private fun backgroundLine(
     schedule: BackgroundSchedule?,
 ): String {
     if (run == null) {
+        val next = schedule?.nextAt
         return when {
             schedule == null -> stringResource(R.string.background_not_scheduled)
-            schedule.nextAt != null -> stringResource(R.string.background_next, clock(schedule.nextAt))
+            next != null -> stringResource(R.string.background_next, clock(next))
             else -> stringResource(R.string.background_never)
         }
     }
