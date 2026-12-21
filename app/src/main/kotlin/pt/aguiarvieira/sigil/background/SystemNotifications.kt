@@ -1,12 +1,14 @@
 package pt.aguiarvieira.sigil.background
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -247,14 +249,22 @@ class SystemNotifications
             if (allowed && manager.areNotificationsEnabled()) manager.notify(id, notification)
         }
 
-        /** Whether a Sigil screen is visible (a process woken for background work isn't). */
-        private suspend fun appOnScreen(): Boolean =
-            withContext(Dispatchers.Main.immediate) {
+        /**
+         * Whether someone is looking at Sigil right now: the screen is on and unlocked, and a Sigil
+         * activity is in front. The lifecycle alone isn't enough: with the screen off, an activity
+         * can still count as started.
+         */
+        private suspend fun appOnScreen(): Boolean {
+            val power = context.getSystemService(PowerManager::class.java)
+            val keyguard = context.getSystemService(KeyguardManager::class.java)
+            if (power?.isInteractive != true || keyguard?.isKeyguardLocked != false) return false
+            return withContext(Dispatchers.Main.immediate) {
                 ProcessLifecycleOwner
                     .get()
                     .lifecycle.currentState
-                    .isAtLeast(Lifecycle.State.STARTED)
+                    .isAtLeast(Lifecycle.State.RESUMED)
             }
+        }
 
         private fun canNotify(): Boolean =
             NotificationManagerCompat.from(context).areNotificationsEnabled() &&
