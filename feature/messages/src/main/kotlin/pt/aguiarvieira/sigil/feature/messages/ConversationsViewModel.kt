@@ -143,7 +143,9 @@ class ConversationsViewModel
                             ?.filter { it.read }
                             ?.map { it.url }
                             .orEmpty()
-                    val relays = read.ifEmpty { DefaultRelays.starters }.take(INBOX_RELAYS)
+                    // Indexers like purplepag.es only keep profiles and lists: they refuse gift wraps.
+                    val directories = DefaultRelays.indexers - DefaultRelays.starters.toSet()
+                    val relays = (read - directories.toSet()).ifEmpty { DefaultRelays.starters }.take(INBOX_RELAYS)
                     _messages.emit(NoteInteractionsViewModel.writeAndReport(null) { dms.publishInbox(acc, relays) })
                 } finally {
                     status.update { it.copy(settingUp = false) }
