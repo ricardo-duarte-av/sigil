@@ -74,7 +74,7 @@ Default relays do three different jobs, and each gets a different set:
 
 | Option | Pros | Cons |
 |---|---|---|
-| **Quartz** (`com.vitorpamplona.quartz`, Maven Central, MIT) | Pure Kotlin/KMP. Battle-tested in Amethyst. Already has NIP-44/59/17/46/55/49 and secp256k1-kmp | Large API surface. Follows Amethyst's design choices |
+| **Quartz** (`com.vitorpamplona.quartz`, Maven Central, MIT) | Kotlin/KMP, with only a small native secp256k1. Battle-tested in Amethyst. Already has NIP-44/59/17/46/55/49 and secp256k1-kmp | Large API surface. Follows Amethyst's design choices |
 | rust-nostr `nostr-sdk` (UniFFI bindings) | Complete, includes its own relay pool and DB | Native `.so` per ABI (~10+ MB). Foreign-language debugging. Less idiomatic coroutines |
 | Write our own | Full control | Crypto (Schnorr, NIP-44) is easy to get wrong. Months of work |
 
@@ -225,5 +225,6 @@ The names match the other apps, so the setup is the same:
 4. **Distribution = GitHub Releases only for now.** Play comes later, on the internal track, published live (`status: completed`).
 5. **Relays are public.** Onboarding needs no NIP-42 whitelist step. NIP-42 AUTH is still supported for any relay that asks for it.
 6. **Relay software = strfry** on both servers, synced through negentropy (NIP-77).
-7. **Protocol library = Quartz.** It is pure Kotlin (no native libs, smaller APK), proven in Amethyst, and already covers NIP-44/59/17/46/55/49. rust-nostr's main advantages, its built-in pool and DB, are the parts we write ourselves.
+7. **Protocol library = Quartz.** It is Kotlin, with only a small native secp256k1 library (no multi-MB UniFFI binary), proven in Amethyst, and already covers NIP-44/59/17/46/55/49. rust-nostr's main advantages, its built-in pool and DB, are the parts we write ourselves.
 8. **Default relays** = well-known public indexers and starter relays, not the self-hosted ones. The self-hosted strfry relays are the owner's home relays, set through the owner's NIP-65 list (see §2, Relay strategy).
+9. **Signing key** = a dedicated Sigil keystore (RSA 4096, alias `sigil`), kept outside git in `signing/` and backed up by the owner. CI gets it from secrets. When Play is enabled, upload **this** key to Play App Signing as the app signing key, rather than letting Play generate one. GitHub APKs and Play installs then share one signature and can update each other.

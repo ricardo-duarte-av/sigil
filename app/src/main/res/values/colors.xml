@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sigil_seed">#4F3CC9</color>
+    <color name="splash_background">#FCF8FF</color>
+    <color name="launcher_background">#4F3CC9</color>
+    <color name="launcher_foreground">#E9E3FF</color>
+</resources>

@@ -1,0 +1,49 @@
+# Builds on detekt's default config (buildUponDefaultConfig = true); only deviations live here.
+config:
+  validation: true
+  warningsAsErrors: true
+
+naming:
+  FunctionNaming:
+    # Composables are PascalCase.
+    ignoreAnnotated: ['Composable']
+
+complexity:
+  TooManyFunctions:
+    ignoreAnnotated: ['Dao']
+    allowedFunctionsPerClass: 15
+    allowedFunctionsPerObject: 15
+    allowedFunctionsPerFile: 15
+  CyclomaticComplexMethod:
+    ignoreSimpleWhenEntries: true
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+
+style:
+  MaxLineLength:
+    excludes: ['**/test/**']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotated: ['Composable', 'Preview']
+    excludes: ['**/test/**', '**/theme/**']
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']
+
+Compose:
+  ModifierMissing:
+    active: true
+  ModifierReused:
+    active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ViewModelForwarding:
+    active: true
+  CompositionLocalAllowlist:
+    active: true
+    allowedCompositionLocals: []

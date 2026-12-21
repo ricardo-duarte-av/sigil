@@ -1,0 +1,214 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# Keyed by commit SHA so the branch run and the tag run for the same release commit share a group.
+# Only tag runs cancel: the tag run is the one that releases, so it must always survive.
+concurrency:
+  group: ci-${{ github.sha }}
+  cancel-in-progress: ${{ github.ref_type == 'tag' }}
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "21"
+  # Newer than the runner's bundled sdkmanager, which can't see the API 37.x platforms.
+  CMDLINE_TOOLS_URL: https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
+  SDK_PACKAGES: "platform-tools platforms;android-37.2 build-tools;37.0.0"
+
+#   every push / PR: build (checks → tests → assemble, one machine, one compile)
+#   push to main:    … + prerelease (GitHub pre-release build-N with the APKs; keeps the last 10)
+#   tag v*:          … + verify-tag → release (GitHub Release with the APKs)
+#   (Google Play comes later: the AAB is already built and kept as an artifact.)
+jobs:
+  build:
+    name: Check, test, build
+    runs-on: ubuntu-latest
+    env:
+      # Every Gradle step passes the same properties: warningsAsErrors is a compiler input, so a step
+      # without it would recompile everything instead of reusing the checked compile.
+      GRADLE_ARGS: -PwarningsAsErrors=true --stacktrace
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: ./.github/actions/android-sdk
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric fetches its Android runtime jars into ~/.m2 at test time; setup-gradle doesn't cover it.
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/src/test/resources/robolectric.properties') }}
+          restore-keys: robolectric-
+
+      - name: Static analysis (ktlint, detekt, Android lint, warning-free compile)
+        run: ./gradlew spotlessCheck detekt lintDebug compileDebugKotlin $GRADLE_ARGS
+
+      # JVM only (Robolectric + Roborazzi): no emulator. Goldens are committed under src/test/screenshots.
+      - name: Unit and screenshot tests
+        run: ./gradlew testDebugUnitTest verifyRoborazziDebug $GRADLE_ARGS
+
+      - name: Decode signing keystore (if configured)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "file=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No KEYSTORE_BASE64 secret — the release build will be unsigned."
+          fi
+
+      # Pre-releases from main carry their run number in the version name; tags use the plain name.
+      - name: Version suffix
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=-Psigil.versionSuffix=-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble debug, release APK and AAB
+        env:
+          KEYSTORE_FILE: ${{ steps.keystore.outputs.file }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease $GRADLE_ARGS ${{ steps.version.outputs.args }}
+
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            build/reports/detekt/**
+            **/build/reports/lint-results-*.*
+            **/build/reports/tests/**
+            **/build/outputs/roborazzi/**
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+
+  prerelease:
+    name: GitHub pre-release (main)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'ricardo-duarte-av'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    env:
+      TAG: build-${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Name APKs after the build
+        run: |
+          set -euo pipefail
+          find apks -name '*.apk' | while read -r f; do
+            case "$f" in
+              *debug*) mv "$f" "apks/sigil-${TAG}-debug.apk" ;;
+              *) mv "$f" "apks/sigil-${TAG}-release.apk" ;;
+            esac
+          done
+          ls -la apks
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Build ${{ github.run_number }}
+          prerelease: true
+          body: |
+            Automatic pre-release from `main` at ${{ github.sha }}.
+            ${{ github.event.head_commit.message }}
+          files: apks/sigil-*.apk
+          fail_on_unmatched_files: true
+      # Keep the newest 10 build-* pre-releases (and their tags); real v* releases are never touched.
+      - name: Prune old pre-releases
+        run: |
+          set -euo pipefail
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            while read -r tag; do
+              echo "Deleting $tag"
+              gh release delete "$tag" --yes --cleanup-tag
+            done
+
+  verify-tag:
+    name: Tag matches versionName
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare vX.Y.Z with gradle.properties
+        run: |
+          version=$(sed -n 's/^sigil\.versionName=//p' gradle.properties)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
+
+  release:
+    name: GitHub Release
+    if: github.ref_type == 'tag' && github.repository_owner == 'ricardo-duarte-av'
+    runs-on: ubuntu-latest
+    needs: [build, verify-tag]
+    permissions:
+      contents: write
+    steps:
+      # Full history and tags: the notes list the commits since the previous release's tag.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Release notes
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - name: Name APKs after the tag
+        run: |
+          set -euo pipefail
+          find apks -name '*.apk' | while read -r f; do
+            case "$f" in
+              *debug*) mv "$f" "apks/sigil-${GITHUB_REF_NAME}-debug.apk" ;;
+              *) mv "$f" "apks/sigil-${GITHUB_REF_NAME}-release.apk" ;;
+            esac
+          done
+          ls -la apks
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: apks/sigil-*.apk
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
