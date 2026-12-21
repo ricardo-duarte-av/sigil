@@ -81,19 +81,17 @@ class BackgroundStatus
                     }
                 }
 
-        private companion object {
-            val AT = longPreferencesKey("at")
-            val MESSAGES = intPreferencesKey("messages")
-            val ACTIVITY = intPreferencesKey("activity")
-            val QUIET = stringPreferencesKey("quiet")
-            val ERRORS = stringPreferencesKey("errors")
-        }
-
         companion object {
             /** The unique name of the periodic background check. */
             const val PERIODIC_WORK = "sync"
 
             /** The unique name of a one-off test check. */
             const val TEST_WORK = "sync-test"
+
+            private val AT = longPreferencesKey("at")
+            private val MESSAGES = intPreferencesKey("messages")
+            private val ACTIVITY = intPreferencesKey("activity")
+            private val QUIET = stringPreferencesKey("quiet")
+            private val ERRORS = stringPreferencesKey("errors")
         }
     }
