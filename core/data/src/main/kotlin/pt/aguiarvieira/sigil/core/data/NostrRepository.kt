@@ -72,10 +72,17 @@ class NostrRepository
                 }
             }
 
-        fun relayList(key: PublicKey): Flow<Pair<List<RelayUrl>, List<RelayUrl>>?> =
+        /** [key]'s NIP-65 relays in list order, or null when no list has been seen. */
+        fun relayList(key: PublicKey): Flow<List<RelayEntry>?> =
             dao.relayList(key.hex).map { list ->
-                list?.let { it.read.toRelays() to it.write.toRelays() }
+                list?.let { relayEntries(it.read.toRelays(), it.write.toRelays()) }
             }
 
         private fun String.toRelays(): List<RelayUrl> = lineSequence().mapNotNull(RelayUrl::parse).toList()
     }
+
+/** Merges read and write lists into entries, keeping first-seen order. */
+internal fun relayEntries(
+    read: List<RelayUrl>,
+    write: List<RelayUrl>,
+): List<RelayEntry> = (read + write).distinct().map { RelayEntry(it, read = it in read, write = it in write) }

@@ -3,6 +3,7 @@ package pt.aguiarvieira.sigil.core.data
 import pt.aguiarvieira.sigil.core.database.NoteRow
 import pt.aguiarvieira.sigil.core.database.ProfileEntity
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 
 /** A note ready to show. A repost is a [Note] whose [reposted] holds the original (null until it arrives). */
 data class Note(
@@ -16,6 +17,13 @@ data class Note(
     val replyToId: String?,
     val isRepost: Boolean,
     val reposted: Note?,
+)
+
+/** One relay of a NIP-65 list, and what the account uses it for. */
+data class RelayEntry(
+    val url: RelayUrl,
+    val read: Boolean,
+    val write: Boolean,
 )
 
 /** What the signed-in account has already done to notes, by note id. */

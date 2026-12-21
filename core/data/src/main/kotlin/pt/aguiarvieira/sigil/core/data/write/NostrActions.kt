@@ -4,16 +4,19 @@ import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import kotlinx.coroutines.flow.first
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
+import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REACTION
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_RELAY_LIST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REPOST
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,6 +65,22 @@ class NostrActions
             return sign(KIND_REPOST, tags, note.toEvent().toJson())
         }
 
+        /**
+         * Publishes [relays] as the account's NIP-65 list (kind 10002): to the old write relays (the
+         * publisher routes by the list it had), the new ones, and the indexers.
+         */
+        suspend fun publishRelayList(relays: List<RelayEntry>): PublishOutcome {
+            val tags =
+                relays.filter { it.read || it.write }.map { relay ->
+                    when {
+                        relay.read && relay.write -> listOf("r", relay.url.value)
+                        relay.read -> listOf("r", relay.url.value, "read")
+                        else -> listOf("r", relay.url.value, "write")
+                    }
+                }
+            return sign(KIND_RELAY_LIST, tags, "", relays.filter { it.write }.map { it.url })
+        }
+
         suspend fun follow(key: PublicKey) = editFollows { tags -> tags + listOf(listOf("p", key.hex)) }
 
         suspend fun unfollow(key: PublicKey) = editFollows { tags -> tags.filterNot { it.isPTagFor(key.hex) } }
@@ -83,6 +102,7 @@ class NostrActions
             kind: Int,
             tags: List<List<String>>,
             content: String,
+            extraRelays: List<RelayUrl> = emptyList(),
         ): PublishOutcome {
             val signer = signer()
             val event =
@@ -92,7 +112,7 @@ class NostrActions
                     tags = tags.map { it.toTypedArray() }.toTypedArray(),
                     content = content,
                 )
-            return publisher.publish(event)
+            return publisher.publish(event, extraRelays)
         }
 
         private suspend fun signer(): NostrSigner {

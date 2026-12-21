@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="relays_title">Relays</string>
+    <string name="relays_subtitle">Your NIP-65 relay list</string>
+    <string name="back">Back</string>
+    <string name="relays_explain">Others read your notes from your write relays, and send you replies and mentions on your read relays.</string>
+    <string name="relays_none">No relay list yet. Add a few relays below; until then Sigil posts to well-known public relays.</string>
+    <string name="relay_read">Read</string>
+    <string name="relay_write">Write</string>
+    <string name="relay_remove">Remove %1$s</string>
+    <string name="relay_add_label">Add a relay (wss://…)</string>
+    <string name="relay_add">Add</string>
+    <string name="relay_add_error">That isn\'t a relay address.</string>
+    <string name="relays_suggested">Suggestions</string>
+    <string name="relays_save">Save</string>
+    <string name="relays_saved">Relay list published to %1$d of %2$d relays</string>
+    <string name="relays_read_only">This account is read-only. Sign in with a signer app to edit your relay list.</string>
+    <string name="relays_queued">No relay answered. Your list is queued and will be retried.</string>
+    <string name="relays_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="relay_status_connected">Connected</string>
+    <string name="relay_status_connecting">Connecting</string>
+    <string name="relay_status_waiting">Unreachable, retrying</string>
+    <string name="relay_status_idle">Idle</string>
+</resources>

@@ -37,9 +37,14 @@ class Publisher
     ) {
         val queued: Flow<Int> = dao.outboxSize()
 
-        suspend fun publish(event: Event): PublishOutcome {
+        /** Sends [event] where it belongs (see the class doc), plus [extraRelays]. */
+        suspend fun publish(
+            event: Event,
+            extraRelays: List<RelayUrl> = emptyList(),
+        ): PublishOutcome {
+            // Routes are computed before ingesting: a new relay list must not hide the old relays.
+            val relays = (relaysFor(event) + extraRelays).distinct()
             ingestor.ingest(event)
-            val relays = relaysFor(event)
             val relayLines = relays.joinToString("\n") { it.value }
             dao.enqueue(OutboxEntity(event.id, event.toJson(), relayLines, event.createdAt, attempts = 0))
             return send(event, relays)
