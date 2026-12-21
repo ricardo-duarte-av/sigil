@@ -28,4 +28,21 @@
     <string name="chat_failed">Not sent: the signer didn\'t sign it</string>
     <string name="new_chat_search">Search people you follow, or paste an npub</string>
     <string name="new_chat_hint">Follow people to find them here, or paste their npub.</string>
+    <string name="inbox_title">Message inbox</string>
+    <string name="inbox_subtitle">Where others deliver your private messages</string>
+    <string name="inbox_explain">Other apps send your private messages to these relays (NIP-17), so pick relays you trust that accept them. Two or three is plenty. Relays that require you to log in to read them keep them most private.</string>
+    <string name="inbox_none">You have no inbox yet: most apps can\'t send you private messages. Add a relay below.</string>
+    <string name="inbox_refuses">Refuses private messages: remove it</string>
+    <string name="inbox_remove">Remove %1$s</string>
+    <string name="inbox_status_connected">Connected</string>
+    <string name="inbox_status_connecting">Connecting…</string>
+    <string name="inbox_status_waiting">Unreachable, retrying</string>
+    <string name="inbox_status_idle">Not connected</string>
+    <string name="inbox_add_label">wss://…</string>
+    <string name="inbox_add_error">That isn\'t a relay address</string>
+    <string name="inbox_add">Add</string>
+    <string name="inbox_suggested">Suggested (your relays first)</string>
+    <string name="inbox_save">Save inbox</string>
+    <string name="inbox_saved">Inbox saved: %1$d of %2$d relays accepted it</string>
+    <string name="inbox_edit">Edit message inbox</string>
 </resources>

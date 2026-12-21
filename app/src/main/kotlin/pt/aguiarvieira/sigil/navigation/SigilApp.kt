@@ -43,6 +43,7 @@ import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
+import pt.aguiarvieira.sigil.feature.messages.InboxRoute
 import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
@@ -183,8 +184,10 @@ private fun Shell(
                         ConversationsRoute(
                             onOpenChat = { backStack.add(ChatKey(it)) },
                             onNewChat = { backStack.add(NewChatKey) },
+                            onEditInbox = { backStack.add(InboxKey) },
                         )
                     }
+                    entry<InboxKey> { InboxRoute(onBack = back) }
                     entry<ChatKey> { key -> ChatRoute(room = key.room, onBack = back, onOpenProfile = openProfile) }
                     entry<NewChatKey> {
                         NewChatRoute(

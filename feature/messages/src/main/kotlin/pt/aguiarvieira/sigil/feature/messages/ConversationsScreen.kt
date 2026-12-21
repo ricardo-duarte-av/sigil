@@ -16,11 +16,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ import pt.aguiarvieira.sigil.core.ui.relativeTime
 fun ConversationsRoute(
     onOpenChat: (room: String) -> Unit,
     onNewChat: () -> Unit,
+    onEditInbox: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ConversationsViewModel = hiltViewModel(),
 ) {
@@ -85,6 +88,13 @@ fun ConversationsRoute(
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.messages_title)) },
                 subtitle = { Text(stringResource(R.string.messages_subtitle)) },
+                actions = {
+                    if (state.canSign) {
+                        IconButton(onClick = onEditInbox) {
+                            Icon(Icons.Outlined.Inbox, contentDescription = stringResource(R.string.inbox_edit))
+                        }
+                    }
+                },
                 scrollBehavior = scroll,
             )
         },

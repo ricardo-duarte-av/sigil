@@ -34,3 +34,6 @@ import kotlinx.serialization.Serializable
 
 /** Choosing who to message. */
 @Serializable data object NewChatKey : NavKey
+
+/** The private-message inbox relays (kind 10050). */
+@Serializable data object InboxKey : NavKey
