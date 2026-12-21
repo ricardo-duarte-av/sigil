@@ -37,4 +37,22 @@
     <string name="cancel">Cancel</string>
     <string name="confirm">Continue</string>
     <string name="message_button">Send a private message</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="edit_profile_title">Edit profile</string>
+    <string name="edit_profile_subtitle">Public: anyone on Nostr can see it</string>
+    <string name="edit_profile_save">Save</string>
+    <string name="edit_profile_saved">Profile saved.</string>
+    <string name="edit_profile_read_only">This account is read-only. Sign in with a signer app to edit your profile.</string>
+    <string name="edit_profile_fresh">None of your relays had a profile for this account, so this one starts empty.</string>
+    <string name="edit_profile_display_name">Display name</string>
+    <string name="edit_profile_name">Username</string>
+    <string name="edit_profile_name_hint">A short handle, shown as @name</string>
+    <string name="edit_profile_about">About</string>
+    <string name="edit_profile_picture">Picture URL</string>
+    <string name="edit_profile_banner">Banner URL</string>
+    <string name="edit_profile_website">Website</string>
+    <string name="edit_profile_nip05">Nostr address (NIP-05)</string>
+    <string name="edit_profile_nip05_hint">name@domain, verified by a file on that domain</string>
+    <string name="edit_profile_lud16">Lightning address</string>
+    <string name="edit_profile_lud16_hint">For zaps, e.g. name@wallet.example</string>
 </resources>

@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data.sync
 
+import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -29,12 +30,13 @@ class NostrSync
         /**
          * Fetches what [relays] have stored for [filters] into the cache, returning once every relay
          * has sent EOSE, refused, or failed to connect, or after [timeoutMillis]. Slow or dead relays
-         * don't hold the UI hostage. Returns the number of events received.
+         * don't hold the UI hostage. Returns the number of events received; [onEvent] sees each.
          */
         suspend fun fetch(
             relays: Collection<RelayUrl>,
             filters: List<Filter>,
             timeoutMillis: Long = FETCH_TIMEOUT_MS,
+            onEvent: (Event) -> Unit = {},
         ): Int {
             if (relays.isEmpty() || filters.isEmpty()) return 0
             var received = 0
@@ -47,6 +49,7 @@ class NostrSync
                         when (signal) {
                             is RelayMessage.Received -> {
                                 ingestor.ingest(signal.event)
+                                onEvent(signal.event)
                                 received++
                             }
 

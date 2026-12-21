@@ -37,3 +37,6 @@ import kotlinx.serialization.Serializable
 
 /** The private-message inbox relays (kind 10050). */
 @Serializable data object InboxKey : NavKey
+
+/** Editing the account's own profile (kind 0). */
+@Serializable data object EditProfileKey : NavKey

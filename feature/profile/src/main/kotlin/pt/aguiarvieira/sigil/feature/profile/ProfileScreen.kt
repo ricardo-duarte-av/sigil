@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -23,16 +25,19 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -83,6 +88,7 @@ fun ProfileRoute(
     onQuote: (Note) -> Unit,
     onOpenKey: () -> Unit,
     onMessage: (PublicKey) -> Unit,
+    onEditProfile: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -137,7 +143,7 @@ fun ProfileRoute(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "header") { Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow) }
+            item(key = "header") { Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow, onEditProfile) }
             items(state.notes, key = { it.id }) { note ->
                 NoteCard(
                     note = note,
@@ -173,6 +179,7 @@ private fun Header(
     onOpenProfile: (PublicKey) -> Unit,
     onOpenNote: (String, PublicKey?) -> Unit,
     onToggleFollow: () -> Unit,
+    onEditProfile: () -> Unit,
 ) {
     val profile = state.profile
     val clipboard = LocalClipboard.current
@@ -214,6 +221,13 @@ private fun Header(
                 )
             }
             if (!state.isOwn) FollowButton(state, onToggleFollow)
+            if (state.isOwn && !state.readOnly) {
+                OutlinedButton(onClick = onEditProfile) {
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.edit_profile))
+                }
+            }
             Text(
                 profile?.name ?: state.key.shortNpub,
                 style = MaterialTheme.typography.headlineMediumEmphasized,
