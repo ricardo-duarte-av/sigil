@@ -229,12 +229,19 @@ interface NostrDao {
     /** Each conversation's newest message (SQLite takes the other columns from the MAX row). */
     @Query(
         """
-        SELECT room, sender, content, MAX(createdAt) AS createdAt FROM messages
+        SELECT room, sender, content, MAX(createdAt) AS createdAt, SUM(seen = 0) AS unread FROM messages
         GROUP BY room
         ORDER BY createdAt DESC
         """,
     )
     fun rooms(): Flow<List<RoomRow>>
+
+    @Query("UPDATE messages SET seen = 1 WHERE room = :room AND seen = 0")
+    suspend fun markRoomSeen(room: String)
+
+    /** Messages nobody has looked at yet, for the Messages badge. */
+    @Query("SELECT COUNT(*) FROM messages WHERE seen = 0")
+    fun unseenMessageCount(): Flow<Int>
 
     @Query("SELECT * FROM messages WHERE room = :room ORDER BY createdAt DESC LIMIT :limit")
     fun messages(

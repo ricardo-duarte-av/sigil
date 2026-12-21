@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -219,6 +220,8 @@ private fun ConversationItem(
     modifier: Modifier = Modifier,
 ) {
     val first = conversation.people.firstOrNull()
+    val unread = conversation.unread > 0
+    val colors = MaterialTheme.colorScheme
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -239,7 +242,7 @@ private fun ConversationItem(
                     Text(
                         relativeTime(conversation.createdAt),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (unread) colors.primary else colors.onSurfaceVariant,
                     )
                 }
                 val preview =
@@ -248,13 +251,20 @@ private fun ConversationItem(
                     } else {
                         conversation.preview
                     }
-                Text(
-                    preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        preview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (unread) FontWeight.SemiBold else null,
+                        color = if (unread) colors.onSurface else colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (unread) {
+                        Badge(Modifier.padding(start = 8.dp)) { Text(conversation.unread.toString()) }
+                    }
+                }
             }
         }
     }

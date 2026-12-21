@@ -16,10 +16,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
 import javax.inject.Inject
 
-/** App-wide state around the destinations: the unread-notifications badge, kept live while the app is open. */
+/**
+ * App-wide state around the destinations: the unread notifications and messages badges, kept
+ * live while the app is open.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ShellViewModel
@@ -27,12 +31,18 @@ class ShellViewModel
     constructor(
         accounts: AccountStore,
         notifications: Notifications,
+        dms: DirectMessages,
     ) : ViewModel() {
         private val account = accounts.account.map { it?.key }.distinctUntilChanged()
 
         val unreadNotifications: StateFlow<Int> =
             account
                 .flatMapLatest { key -> if (key == null) flowOf(0) else notifications.unread(key) }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+        val unreadMessages: StateFlow<Int> =
+            account
+                .flatMapLatest { key -> if (key == null) flowOf(0) else dms.unread }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
         init {

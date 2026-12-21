@@ -120,7 +120,8 @@ private fun Shell(
     routes: Routes,
     shell: ShellViewModel = hiltViewModel(),
 ) {
-    val unread by shell.unreadNotifications.collectAsStateWithLifecycle()
+    val unreadNotifications by shell.unreadNotifications.collectAsStateWithLifecycle()
+    val unreadMessages by shell.unreadMessages.collectAsStateWithLifecycle()
     val openNote = routes.openNote
     val openProfile = routes.openProfile
     val back = routes.back
@@ -143,7 +144,13 @@ private fun Shell(
                     icon = {
                         BadgedBox(
                             badge = {
-                                if (destination == TopLevel.Notifications && unread > 0) {
+                                val unread =
+                                    when (destination) {
+                                        TopLevel.Notifications -> unreadNotifications
+                                        TopLevel.Messages -> unreadMessages
+                                        else -> 0
+                                    }
+                                if (unread > 0) {
                                     Badge { Text(if (unread > MAX_BADGE) "$MAX_BADGE+" else unread.toString()) }
                                 }
                             },

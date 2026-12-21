@@ -126,7 +126,7 @@ class ChatViewModel
             val acc = account.filterNotNull().first()
             coroutineScope {
                 launch { dms.live(acc).collect() }
-                messages.collect { dms.markAllSeen() }
+                messages.collect { dms.markSeen(room) }
             }
         }
 

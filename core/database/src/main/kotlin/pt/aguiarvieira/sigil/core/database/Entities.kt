@@ -134,14 +134,17 @@ data class MessageEntity(
     val createdAt: Long,
     val content: String,
     val replyTo: String?,
+    /** The user has had the conversation open since it arrived (always true for their own). */
+    val seen: Boolean = true,
 )
 
-/** The newest message of a conversation, for the conversation list. */
+/** The newest message of a conversation, for the conversation list, and how many are unseen. */
 data class RoomRow(
     val room: String,
     val sender: String,
     val content: String,
     val createdAt: Long,
+    val unread: Int,
 )
 
 /**

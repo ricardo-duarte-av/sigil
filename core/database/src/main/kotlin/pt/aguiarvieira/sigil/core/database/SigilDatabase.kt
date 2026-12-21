@@ -23,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
         GiftWrapEntity::class,
         MessageEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -49,7 +49,7 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_4_5)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -63,5 +63,13 @@ internal val MIGRATION_4_5 =
             connection.execSQL("ALTER TABLE gift_wraps ADD COLUMN messageId TEXT")
             // Everything received before this version counts as already announced: no backlog.
             connection.execSQL("ALTER TABLE gift_wraps ADD COLUMN announced INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+
+/** Messages learn whether they've been seen, for the unread badge. Older ones count as seen. */
+internal val MIGRATION_5_6 =
+    object : Migration(5, 6) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE messages ADD COLUMN seen INTEGER NOT NULL DEFAULT 1")
         }
     }

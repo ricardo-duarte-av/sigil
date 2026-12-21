@@ -41,6 +41,8 @@ data class Conversation(
     val preview: String,
     val createdAt: Long,
     val fromMe: Boolean,
+    /** Messages in it the user hasn't looked at yet. */
+    val unread: Int = 0,
 )
 
 data class ConversationsState(
@@ -89,6 +91,7 @@ class ConversationsViewModel
                                 preview = row.content,
                                 createdAt = row.createdAt,
                                 fromMe = row.sender == acc.key.hex,
+                                unread = row.unread,
                             )
                         }
                     }
@@ -134,7 +137,7 @@ class ConversationsViewModel
             val acc = account.filterNotNull().first()
             coroutineScope {
                 launch { dms.live(acc).collect() }
-                combine(dms.rooms, dms.unopened) { _, _ -> }.collect { dms.markAllSeen() }
+                combine(dms.rooms, dms.unopened) { _, _ -> }.collect { dms.markSeen() }
             }
         }
 

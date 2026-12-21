@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -67,6 +68,9 @@ class DirectMessages
         /** Gift wraps fetched but not yet opened (an external signer may be waiting for approval). */
         val unopened: Flow<Int> = dao.pendingGiftWrapCount()
 
+        /** For the Messages badge: messages not looked at yet, plus those still sealed. */
+        val unread: Flow<Int> = combine(dao.unseenMessageCount(), unopened) { unseen, sealed -> unseen + sealed }
+
         /**
          * What hasn't been announced or seen yet: messages from others (opened) and how many are
          * still sealed. [Unannounced.wrapIds] are marked with [markAnnounced] once told.
@@ -83,8 +87,14 @@ class DirectMessages
             wrapIds.chunked(ID_CHUNK).forEach { dao.markGiftWrapsAnnounced(it) }
         }
 
-        /** The Messages screen is showing: whatever has arrived counts as seen. */
-        suspend fun markAllSeen() = dao.markAllGiftWrapsAnnounced()
+        /**
+         * Messages are on screen: whatever has arrived no longer needs a system notification, and
+         * the messages of [room], if a conversation is open, count as read.
+         */
+        suspend fun markSeen(room: String? = null) {
+            dao.markAllGiftWrapsAnnounced()
+            room?.let { dao.markRoomSeen(it) }
+        }
 
         fun messages(
             room: String,
@@ -235,6 +245,7 @@ class DirectMessages
                     createdAt = message.createdAt,
                     content = message.content,
                     replyTo = message.replyTo,
+                    seen = message.sender == me,
                 ),
             )
         }
