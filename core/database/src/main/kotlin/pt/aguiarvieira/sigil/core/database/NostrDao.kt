@@ -82,6 +82,9 @@ interface NostrDao {
     @Query("SELECT * FROM profiles WHERE pubkey = :pubkey")
     fun profile(pubkey: String): Flow<ProfileEntity?>
 
+    @Query("SELECT * FROM profiles WHERE pubkey IN (:pubkeys)")
+    fun profiles(pubkeys: List<String>): Flow<List<ProfileEntity>>
+
     @Query("SELECT pubkey FROM profiles WHERE pubkey IN (:pubkeys)")
     suspend fun knownProfiles(pubkeys: List<String>): List<String>
 
@@ -194,13 +197,12 @@ interface NostrDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessage(message: MessageEntity)
 
+    /** Each conversation's newest message (SQLite takes the other columns from the MAX row). */
     @Query(
         """
-        SELECT m.room, m.sender, m.content, m.createdAt FROM messages m
-        JOIN (SELECT room, MAX(createdAt) AS last FROM messages GROUP BY room) latest
-            ON latest.room = m.room AND latest.last = m.createdAt
-        GROUP BY m.room
-        ORDER BY m.createdAt DESC
+        SELECT room, sender, content, MAX(createdAt) AS createdAt FROM messages
+        GROUP BY room
+        ORDER BY createdAt DESC
         """,
     )
     fun rooms(): Flow<List<RoomRow>>
