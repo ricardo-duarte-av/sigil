@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.background.BackgroundStatus
 import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
 import java.util.concurrent.TimeUnit
@@ -34,12 +35,13 @@ class SyncWorker
         private val dms: DirectMessages,
         private val notifications: Notifications,
         private val system: SystemNotifications,
+        private val status: BackgroundStatus,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val account = accounts.account.first() ?: return Result.success()
             attempt { dms.sync(account, open = account.signer !is Signer.External) }
             attempt { notifications.sync(account.key) }
-            attempt { system.post(account) }
+            attempt { status.record(system.post(account)) }
             return Result.success()
         }
 

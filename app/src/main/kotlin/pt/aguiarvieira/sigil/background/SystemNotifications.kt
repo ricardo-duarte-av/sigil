@@ -1,7 +1,6 @@
 package pt.aguiarvieira.sigil.background
 
 import android.Manifest
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -18,13 +17,19 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import pt.aguiarvieira.sigil.MainActivity
 import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.account.Account
+import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
+import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
@@ -49,7 +54,8 @@ class SystemNotifications
         private val notifications: Notifications,
         private val repository: NostrRepository,
     ) {
-        suspend fun post(account: Account) {
+        /** Posts what's new since the last check and reports what it found (and why it stayed quiet). */
+        suspend fun post(account: Account): BackgroundRun {
             val hex = account.key.hex
             val prefs = context.notifiedStore.data.first()
             val dmSince = prefs[key(DM, hex)]
@@ -59,7 +65,7 @@ class SystemNotifications
             val pending = dms.unopenedCount()
             if (dmSince == null || activitySince == null) {
                 remember(hex, now, now, pending)
-                return
+                return BackgroundRun(now, 0, 0, QuietReason.FirstRun)
             }
             val messages = dms.receivedSince(account, dmSince)
             val activity =
@@ -73,14 +79,39 @@ class SystemNotifications
                 activity = activity.maxOfOrNull { it.createdAt } ?: activitySince,
                 pending = pending,
             )
-            if (inForeground()) return
+            val locked = messages.isEmpty() && pending > pendingBefore
+            val quiet =
+                when {
+                    messages.isEmpty() && activity.isEmpty() && !locked -> QuietReason.NothingNew
+                    appOnScreen() -> QuietReason.AppOnScreen
+                    !canNotify() -> QuietReason.NotificationsOff
+                    else -> null
+                }
+            if (quiet == null) announce(messages, activity, if (locked) pending else 0)
+            return BackgroundRun(now, messages.size + if (locked) pending else 0, activity.size, quiet)
+        }
+
+        /**
+         * The app is leaving the screen: everything up to now could be seen there, so later checks
+         * announce only what arrives after this.
+         */
+        suspend fun markShown(account: Account) {
+            val now = System.currentTimeMillis() / MILLIS
+            remember(account.key.hex, now, now, dms.unopenedCount())
+        }
+
+        private suspend fun announce(
+            messages: List<MessageEntity>,
+            activity: List<Activity>,
+            locked: Int,
+        ) {
             val people =
                 repository
                     .profiles(
                         (messages.map { it.sender } + activity.map { it.actor.hex }).distinct()
                     ).first()
             messages.groupBy { it.room }.forEach { (room, inRoom) -> notifyMessages(room, inRoom, people) }
-            if (messages.isEmpty() && pending > pendingBefore) notifyLockedMessages(pending)
+            if (locked > 0) notifyLockedMessages(locked)
             activity.filter { it.kind == NotificationKind.Reply }.take(MAX_REPLIES).forEach(::notifyReply)
             notifyReactions(activity.filter { it.kind != NotificationKind.Reply })
         }
@@ -223,10 +254,22 @@ class SystemNotifications
             if (allowed && manager.areNotificationsEnabled()) manager.notify(id, notification)
         }
 
-        private fun inForeground(): Boolean {
-            val state = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
-            return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-        }
+        /** Whether a Sigil screen is visible (a process woken for background work isn't). */
+        private suspend fun appOnScreen(): Boolean =
+            withContext(Dispatchers.Main.immediate) {
+                ProcessLifecycleOwner
+                    .get()
+                    .lifecycle.currentState
+                    .isAtLeast(Lifecycle.State.STARTED)
+            }
+
+        private fun canNotify(): Boolean =
+            NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+                (
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED
+                )
 
         private fun nameOf(
             hex: String,

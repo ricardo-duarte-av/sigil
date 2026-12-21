@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
+import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.notifications.Notification
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
@@ -64,6 +66,7 @@ fun NotificationsRoute(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.notifications_title)) },
+                subtitle = { Text(backgroundLine(state.background)) },
                 scrollBehavior = scroll,
             )
         },
@@ -222,6 +225,20 @@ private fun headline(group: NotificationGroup): String {
 /** A custom emoji reaction shows itself; "+" (or empty, or something long) is a like. */
 private fun isEmojiReaction(content: String): Boolean =
     content.isNotBlank() && content != "+" && content.length <= EMOJI_MAX
+
+/** "Checked in the background 4m ago", plus why it stayed quiet when that's worth knowing. */
+@Composable
+private fun backgroundLine(run: BackgroundRun?): String {
+    if (run == null) return stringResource(R.string.background_never)
+    val checked = stringResource(R.string.background_checked, relativeTime(run.at))
+    val reason =
+        when (run.quiet) {
+            QuietReason.NotificationsOff -> R.string.background_notifications_off
+            QuietReason.FirstRun -> R.string.background_first_run
+            else -> null
+        }
+    return if (reason == null) checked else "$checked · ${stringResource(reason)}"
+}
 
 private fun Notification.displayName(): String = actorName ?: (actor.npub.take(NPUB_PREVIEW) + "…")
 

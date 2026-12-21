@@ -13,4 +13,8 @@
         <item quantity="one">%1$s and %2$d other reposted your note</item>
         <item quantity="other">%1$s and %2$d others reposted your note</item>
     </plurals>
+    <string name="background_never">Background checks haven\'t run yet</string>
+    <string name="background_checked">Last background check: %1$s</string>
+    <string name="background_notifications_off">notifications are off for Sigil</string>
+    <string name="background_first_run">first check, nothing older is announced</string>
 </resources>
