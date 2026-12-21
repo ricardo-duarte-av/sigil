@@ -19,4 +19,9 @@
     <string name="onboarding_import_not_a_key">That isn\'t a private key.</string>
     <string name="onboarding_import_needs_password">This key is encrypted: enter its password.</string>
     <string name="onboarding_import_wrong_password">Wrong password, or a damaged ncryptsec.</string>
+    <string name="onboarding_bunker">Use a remote signer</string>
+    <string name="onboarding_bunker_hint">Paste the bunker:// address from your remote signer (nsec.app, nsecBunker, Amber\'s bunker…). The key stays there; it may ask you to approve on a web page.</string>
+    <string name="onboarding_bunker_label">bunker://…</string>
+    <string name="onboarding_bunker_invalid">That isn\'t a bunker:// address with a relay.</string>
+    <string name="onboarding_bunker_refused">The remote signer didn\'t answer or refused the connection.</string>
 </resources>

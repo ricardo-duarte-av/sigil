@@ -24,6 +24,7 @@ import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.account.LocalAccounts
 import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -56,6 +57,7 @@ class ProfileViewModel
         private val refresh: NostrRefresh,
         private val accounts: AccountStore,
         private val actions: NostrActions,
+        private val localAccounts: LocalAccounts,
     ) : ViewModel() {
         private val key = requireNotNull(PublicKey.parse(keyHex)) { "Not a public key: $keyHex" }
         private val loading = MutableStateFlow(true)
@@ -120,7 +122,7 @@ class ProfileViewModel
         }
 
         fun signOut() {
-            viewModelScope.launch { accounts.signOut() }
+            viewModelScope.launch { localAccounts.signOut() }
         }
 
         @AssistedFactory

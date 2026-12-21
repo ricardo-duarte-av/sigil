@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircle
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
@@ -163,6 +164,25 @@ fun OnboardingRoute(
             )
         }
         Choice(
+            icon = Icons.Outlined.Cloud,
+            label = stringResource(R.string.onboarding_bunker),
+            open = state.mode == OnboardingMode.Bunker,
+            onClick = { viewModel.open(OnboardingMode.Bunker) },
+        ) {
+            Hint(stringResource(R.string.onboarding_bunker_hint))
+            Field(
+                viewModel.bunker,
+                stringResource(R.string.onboarding_bunker_label),
+                error = state.importError?.let { importErrorText(it) },
+                onGo = viewModel::connectBunker,
+            )
+            Continue(
+                enabled = !state.busy && viewModel.bunker.text.isNotBlank(),
+                busy = state.busy,
+                onClick = viewModel::connectBunker,
+            )
+        }
+        Choice(
             icon = Icons.Outlined.Visibility,
             label = stringResource(R.string.onboarding_read_only),
             open = state.mode == OnboardingMode.ReadOnly,
@@ -186,6 +206,8 @@ private fun importErrorText(error: ImportError): String =
             ImportError.NotAKey -> R.string.onboarding_import_not_a_key
             ImportError.NeedsPassword -> R.string.onboarding_import_needs_password
             ImportError.WrongPassword -> R.string.onboarding_import_wrong_password
+            ImportError.NotABunker -> R.string.onboarding_bunker_invalid
+            ImportError.BunkerRefused -> R.string.onboarding_bunker_refused
         },
     )
 

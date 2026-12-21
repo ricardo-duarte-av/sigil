@@ -3,7 +3,13 @@ package pt.aguiarvieira.sigil.core.data.account
 import android.content.Context
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import com.vitorpamplona.quartz.nip55AndroidSigner.client.NostrSignerExternal
+import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
+import pt.aguiarvieira.sigil.core.relay.RelayPool
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,7 +27,16 @@ class SignerProvider
     constructor(
         @param:ApplicationContext private val context: Context,
         private val localKey: LocalKeyStore,
+        // Lazy: the pool's NIP-42 authenticator needs this provider, so this can't need the pool up front.
+        private val pool: Lazy<RelayPool>,
     ) {
+        private val _authUrls = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+        /** Pages a bunker wants the user to open to approve a request (NIP-46 `auth_url`). */
+        val authUrls: SharedFlow<String> = _authUrls.asSharedFlow()
+
+        private var bunker: Pair<Account, BunkerSigner>? = null
+
         private var cached: Pair<Account, NostrSignerExternal>? = null
 
         fun signerFor(account: Account): NostrSigner? =
@@ -29,7 +44,26 @@ class SignerProvider
                 Signer.ReadOnly -> null
                 Signer.Local -> if (localKey.exists()) KeystoreSigner(account.key.hex, localKey) else null
                 is Signer.External -> external(account)
+                is Signer.Bunker -> bunkerFor(account, account.signer)
             }
+
+        @Synchronized
+        private fun bunkerFor(
+            account: Account,
+            signer: Signer.Bunker,
+        ): BunkerSigner? {
+            bunker?.let { (forAccount, cached) -> if (forAccount == account) return cached }
+            if (!localKey.exists(KeySlot.BunkerClient)) return null
+            return bunkerSigner(account.key.hex, signer.remote, signer.relays.mapNotNull(RelayUrl::parse))
+                .also { bunker = account to it }
+        }
+
+        /** A bunker client for [userKey] (the remote key itself while logging in, before it's known). */
+        fun bunkerSigner(
+            userKey: String,
+            remote: String,
+            relays: List<RelayUrl>,
+        ): BunkerSigner = BunkerSigner(userKey, remote, relays, localKey, pool.get()) { _authUrls.tryEmit(it) }
 
         /** The activity bridge for [account]'s signer app, or null when it has none. */
         fun launcherFor(account: Account): NostrSignerExternal? = external(account)

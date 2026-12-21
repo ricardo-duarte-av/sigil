@@ -6,6 +6,7 @@ import com.vitorpamplona.quartz.nip01Core.crypto.KeyPair
 import com.vitorpamplona.quartz.nip19Bech32.decodePrivateKeyAsHexOrNull
 import com.vitorpamplona.quartz.nip19Bech32.toNsec
 import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -13,7 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Why a key couldn't be imported. */
-enum class ImportError { NotAKey, NeedsPassword, WrongPassword }
+enum class ImportError { NotAKey, NeedsPassword, WrongPassword, NotABunker, BunkerRefused }
 
 /**
  * The opt-in built-in key's lifecycle: create or import it, back it up (NIP-49 `ncryptsec`, or the
@@ -25,6 +26,7 @@ class LocalAccounts
     constructor(
         private val store: LocalKeyStore,
         private val accounts: AccountStore,
+        private val signers: SignerProvider,
     ) {
         /** A fresh key, stored and signed in. */
         suspend fun create(): PublicKey {
@@ -68,6 +70,44 @@ class LocalAccounts
         /** The raw nsec, for moving the key to a signer app. Show only after the user confirms. */
         suspend fun revealNsec(): String = store.use { it.toNsec() }
 
+        /**
+         * Logs in through a NIP-46 bunker: a fresh client key, `connect` (with the address's secret)
+         * and `get_public_key`. The bunker may first ask the user to approve on a web page.
+         */
+        @Suppress("TooGenericExceptionCaught") // Unreachable relays, timeouts, refusals: all mean "no login".
+        suspend fun connectBunker(address: String): Result<PublicKey> {
+            val uri = BunkerUri.parse(address) ?: return failure(ImportError.NotABunker)
+            val client = checkNotNull(KeyPair().privKey)
+            try {
+                store.save(client, KeySlot.BunkerClient)
+            } finally {
+                client.fill(0)
+            }
+            val remote = uri.remote.hex
+            val signer = signers.bunkerSigner(remote, remote, uri.relays)
+            val user =
+                try {
+                    signer.call("connect", remote, uri.secret.orEmpty(), BUNKER_PERMISSIONS)
+                    PublicKey.parse(signer.call("get_public_key"))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            if (user == null) {
+                store.delete(KeySlot.BunkerClient)
+                return failure(ImportError.BunkerRefused)
+            }
+            accounts.signIn(Account(user, Signer.Bunker(remote, uri.relays.map { it.value })))
+            return Result.success(user)
+        }
+
+        /** Signs out of a signer-app, bunker or read-only account (the bunker client key goes too). */
+        suspend fun signOut() {
+            store.delete(KeySlot.BunkerClient)
+            accounts.signOut()
+        }
+
         /** Deletes the key from this device and signs out. Irreversible without a backup. */
         suspend fun forget() {
             store.delete()
@@ -91,6 +131,11 @@ class LocalAccounts
 
         private companion object {
             const val NCRYPTSEC = "ncryptsec1"
+
+            /** What Sigil signs and encrypts, asked for up front so the bunker can remember the choice. */
+            const val BUNKER_PERMISSIONS =
+                "sign_event:0,sign_event:1,sign_event:3,sign_event:6,sign_event:7," +
+                    "sign_event:10002,sign_event:22242,nip44_encrypt,nip44_decrypt"
         }
     }
 

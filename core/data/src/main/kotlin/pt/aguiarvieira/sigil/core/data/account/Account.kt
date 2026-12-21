@@ -15,6 +15,12 @@ sealed interface Signer {
     /** The key is in this app, encrypted by the Android Keystore ([LocalKeyStore]). Opt-in only. */
     data object Local : Signer
 
+    /** A NIP-46 remote signer ("bunker") at [remote], reached over [relays]. */
+    data class Bunker(
+        val remote: String,
+        val relays: List<String>,
+    ) : Signer
+
     /** A NIP-55 signer app (e.g. Amber) holds the key; [packageName] is the app to ask. */
     data class External(
         val packageName: String,

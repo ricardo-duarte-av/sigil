@@ -24,7 +24,7 @@ import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 
 /** Which of the secondary ways in is open below the signer-app button. */
-enum class OnboardingMode { None, Create, Import, ReadOnly }
+enum class OnboardingMode { None, Create, Import, Bunker, ReadOnly }
 
 data class OnboardingState(
     val mode: OnboardingMode = OnboardingMode.None,
@@ -55,6 +55,9 @@ class OnboardingViewModel
         val secret = TextFieldState()
         val password = TextFieldState()
 
+        /** A bunker:// address. */
+        val bunker = TextFieldState()
+
         val secretIsEncrypted: Boolean get() = secret.text.trim().startsWith("ncryptsec1")
 
         init {
@@ -63,6 +66,7 @@ class OnboardingViewModel
                     snapshotFlow { npub.text.toString() },
                     snapshotFlow { secret.text.toString() },
                     snapshotFlow { password.text.toString() },
+                    snapshotFlow { bunker.text.toString() },
                 ).collect { _state.update { it.copy(npubError = false, importError = null) } }
             }
         }
@@ -106,6 +110,17 @@ class OnboardingViewModel
                     actions.publishNewProfile(chosen)
                     actions.publishRelayList(DefaultRelays.starters.map { RelayEntry(it, read = true, write = true) })
                 }
+            }
+        }
+
+        /** NIP-46 login; the bunker may open an approval page first. */
+        fun connectBunker() {
+            if (_state.value.busy) return
+            _state.update { it.copy(busy = true) }
+            viewModelScope.launch {
+                val result = localAccounts.connectBunker(bunker.text.toString())
+                val error = (result.exceptionOrNull() as? ImportException)?.error
+                _state.update { it.copy(busy = false, importError = error) }
             }
         }
 

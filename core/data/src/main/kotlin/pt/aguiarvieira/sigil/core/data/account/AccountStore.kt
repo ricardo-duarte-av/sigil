@@ -48,6 +48,12 @@ class AccountStore
                         prefs[SIGNER] = LOCAL
                         prefs.remove(SIGNER_PACKAGE)
                     }
+
+                    is Signer.Bunker -> {
+                        prefs[SIGNER] = BUNKER
+                        prefs[BUNKER_REMOTE] = signer.remote
+                        prefs[BUNKER_RELAYS] = signer.relays.joinToString("\n")
+                    }
                 }
             }
         }
@@ -62,9 +68,16 @@ class AccountStore
                 when (prefs[SIGNER]) {
                     EXTERNAL -> prefs[SIGNER_PACKAGE]?.let(Signer::External) ?: Signer.ReadOnly
                     LOCAL -> Signer.Local
+                    BUNKER -> bunker(prefs) ?: Signer.ReadOnly
                     else -> Signer.ReadOnly
                 }
             return Account(key, signer)
+        }
+
+        private fun bunker(prefs: Preferences): Signer.Bunker? {
+            val remote = prefs[BUNKER_REMOTE] ?: return null
+            val relays = prefs[BUNKER_RELAYS]?.lines()?.filter { it.isNotBlank() }.orEmpty()
+            return Signer.Bunker(remote, relays).takeIf { relays.isNotEmpty() }
         }
 
         private companion object {
@@ -74,5 +87,8 @@ class AccountStore
             const val READ_ONLY = "read_only"
             const val EXTERNAL = "external"
             const val LOCAL = "local"
+            const val BUNKER = "bunker"
+            val BUNKER_REMOTE = stringPreferencesKey("bunker_remote")
+            val BUNKER_RELAYS = stringPreferencesKey("bunker_relays")
         }
     }

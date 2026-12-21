@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vitorpamplona.quartz.nip55AndroidSigner.client.NostrSignerExternal
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,6 +51,9 @@ class RootViewModel
                     .collect { publisher.retryQueued() }
             }
         }
+
+        /** Web pages a NIP-46 bunker wants the user to open to approve a request. */
+        val bunkerAuthUrls: Flow<String> = signers.authUrls
 
         /** The signer app bridge for [account]: the activity launches its approval intents. */
         fun signerLauncher(account: Account): NostrSignerExternal? = signers.launcherFor(account)

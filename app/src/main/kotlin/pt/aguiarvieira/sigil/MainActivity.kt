@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
                     is RootState.SignedIn -> {
                         SignerBridge(root.signerLauncher(current.account))
+                        BunkerAuthPages(root.bunkerAuthUrls)
                         SigilApp(account = current.account.key)
                     }
                 }
