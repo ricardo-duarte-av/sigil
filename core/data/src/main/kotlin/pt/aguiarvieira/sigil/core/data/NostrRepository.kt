@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -62,6 +63,14 @@ class NostrRepository
             }
 
         fun profile(key: PublicKey): Flow<Profile?> = dao.profile(key.hex).map { it?.toProfile() }
+
+        /** The cached profiles among [keys] (hex), by key. */
+        fun profiles(keys: List<String>): Flow<Map<String, Profile>> =
+            if (keys.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                dao.profiles(keys).map { rows -> rows.mapNotNull { it.toProfile() }.associateBy { it.key.hex } }
+            }
 
         /** [noteId]'s whole thread, root first; follows the root as soon as the note itself is known. */
         fun thread(noteId: String): Flow<List<Note>> =

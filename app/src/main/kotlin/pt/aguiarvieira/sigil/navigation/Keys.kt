@@ -26,3 +26,11 @@ import kotlinx.serialization.Serializable
 
 /** The built-in key's backup and removal. */
 @Serializable data object KeyBackupKey : NavKey
+
+/** A private conversation; [room] is the other participants' hex keys, sorted, comma-separated. */
+@Serializable data class ChatKey(
+    val room: String,
+) : NavKey
+
+/** Choosing who to message. */
+@Serializable data object NewChatKey : NavKey

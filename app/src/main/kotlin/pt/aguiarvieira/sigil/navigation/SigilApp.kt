@@ -32,6 +32,9 @@ import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
+import pt.aguiarvieira.sigil.feature.messages.ChatRoute
+import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
+import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
@@ -147,7 +150,22 @@ private fun Shell(
                         )
                     }
                     entry<ExploreKey> { PlaceholderScreen(TopLevel.Explore) }
-                    entry<MessagesKey> { PlaceholderScreen(TopLevel.Messages) }
+                    entry<MessagesKey> {
+                        ConversationsRoute(
+                            onOpenChat = { backStack.add(ChatKey(it)) },
+                            onNewChat = { backStack.add(NewChatKey) },
+                        )
+                    }
+                    entry<ChatKey> { key -> ChatRoute(room = key.room, onBack = back, onOpenProfile = openProfile) }
+                    entry<NewChatKey> {
+                        NewChatRoute(
+                            onBack = back,
+                            onPick = { hex ->
+                                back()
+                                backStack.add(ChatKey(hex))
+                            },
+                        )
+                    }
                     entry<NotificationsKey> { PlaceholderScreen(TopLevel.Notifications) }
                     entry<ProfileKey> {
                         ProfileRoute(
@@ -158,6 +176,7 @@ private fun Shell(
                             onReply = reply,
                             onQuote = quote,
                             onOpenKey = { backStack.add(KeyBackupKey) },
+                            onMessage = { backStack.add(ChatKey(it.hex)) },
                         )
                     }
                     entry<NoteKey> { key ->
@@ -181,6 +200,7 @@ private fun Shell(
                                 onReply = reply,
                                 onQuote = quote,
                                 onOpenKey = { backStack.add(KeyBackupKey) },
+                                onMessage = { backStack.add(ChatKey(it.hex)) },
                             )
                         }
                     }

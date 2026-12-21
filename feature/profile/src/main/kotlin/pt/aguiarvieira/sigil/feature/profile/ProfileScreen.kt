@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -81,6 +82,7 @@ fun ProfileRoute(
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
     onOpenKey: () -> Unit,
+    onMessage: (PublicKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -109,6 +111,11 @@ fun ProfileRoute(
                     }
                 },
                 actions = {
+                    if (!state.isOwn) {
+                        FilledTonalIconButton(onClick = { onMessage(state.key) }) {
+                            Icon(Icons.Outlined.Mail, stringResource(R.string.message_button))
+                        }
+                    }
                     if (state.localKey) {
                         FilledTonalIconButton(onClick = onOpenKey) {
                             Icon(Icons.Outlined.Key, stringResource(R.string.key_button))

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Back</string>
+    <string name="messages_title">Messages</string>
+    <string name="messages_subtitle">Private, end-to-end encrypted (NIP-17)</string>
+    <string name="messages_new">New message</string>
+    <string name="messages_empty">No messages yet. Start one with New message, or from someone\'s profile.</string>
+    <string name="messages_you">You: %1$s</string>
+    <string name="messages_notes_to_self">Notes to self</string>
+    <string name="messages_read_only">This account has only a public key, so it can\'t read or send private messages.</string>
+    <string name="messages_inbox_missing">People can\'t message you reliably yet: you haven\'t said which relays should hold your private messages. Sigil can use your read relays.</string>
+    <string name="messages_inbox_set_up">Set up my inbox</string>
+    <string name="messages_inbox_ready">Your inbox is set up</string>
+    <string name="messages_inbox_queued">Saved; it will be published when a relay is reachable</string>
+    <string name="messages_inbox_failed">Couldn\'t set up the inbox</string>
+    <plurals name="messages_waiting">
+        <item quantity="one">%1$d message is waiting for your signer to open it.</item>
+        <item quantity="other">%1$d messages are waiting for your signer to open them.</item>
+    </plurals>
+    <string name="messages_open_waiting">Open them</string>
+    <string name="chat_placeholder">Message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_private">Only the people in this conversation can read it. Relays see neither the text nor who it\'s between.</string>
+    <string name="chat_no_inbox">%1$s hasn\'t set up a private-message inbox; messages go to their usual relays and may be missed.</string>
+    <string name="chat_unreachable">There\'s no relay to deliver this conversation to yet.</string>
+    <string name="chat_nowhere">Not sent: there\'s no relay to deliver it to</string>
+    <string name="chat_queued">No relay took it yet; Sigil will keep trying</string>
+    <string name="chat_failed">Not sent: the signer didn\'t sign it</string>
+    <string name="new_chat_search">Search people you follow, or paste an npub</string>
+    <string name="new_chat_hint">Follow people to find them here, or paste their npub.</string>
+</resources>

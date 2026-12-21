@@ -36,4 +36,5 @@
     <string name="key_forget_confirm">There is no undo. Only continue if the key is backed up or in a signer app.</string>
     <string name="cancel">Cancel</string>
     <string name="confirm">Continue</string>
+    <string name="message_button">Send a private message</string>
 </resources>

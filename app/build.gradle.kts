@@ -78,6 +78,7 @@ dependencies {
     implementation(projects.feature.thread)
     implementation(projects.feature.compose)
     implementation(projects.feature.relays)
+    implementation(projects.feature.messages)
     implementation(projects.core.ui)
 
     implementation(libs.androidx.core.ktx)

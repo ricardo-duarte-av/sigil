@@ -4,7 +4,12 @@ import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.signers.SignerExceptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,6 +25,7 @@ import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.RoomRow
 import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
+import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -152,14 +158,30 @@ class DirectMessages
             return publisher.publish(event, extraRelays = relays)
         }
 
-        /** Fetches the participants' inbox lists (needed before the first message to someone). */
-        suspend fun refreshInboxes(others: Collection<String>) {
+        /** Fetches the participants' profiles and inbox lists (needed before the first message to someone). */
+        suspend fun refreshPeople(others: Collection<String>) {
             if (others.isEmpty()) return
             sync.fetch(
                 DefaultRelays.indexers,
-                listOf(Filter(authors = others.toList(), kinds = listOf(Nip17.KIND_DM_RELAYS, KIND_RELAY_LIST))),
+                others.chunked(PEOPLE_PER_FILTER).map { chunk ->
+                    Filter(authors = chunk, kinds = listOf(KIND_METADATA, Nip17.KIND_DM_RELAYS, KIND_RELAY_LIST))
+                },
             )
         }
+
+        /**
+         * Keeps a subscription open on the account's inbox relays while collected, opening new
+         * messages as they arrive. Emits after each batch is opened.
+         */
+        @OptIn(FlowPreview::class)
+        fun live(account: Account): Flow<Unit> =
+            flow {
+                val me = account.key.hex
+                val since = System.currentTimeMillis() / MILLIS - BACKDATE_SECONDS
+                val filter =
+                    Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)
+                emitAll(sync.live(inboxRelays(me), listOf(filter)).filter { it is RelayMessage.Received })
+            }.debounce(OPEN_DEBOUNCE_MS).map { open(account) }
 
         private suspend fun store(
             me: String,
@@ -211,5 +233,8 @@ class DirectMessages
             private const val FALLBACK_RELAYS = 3
             private const val MILLIS = 1000
             private const val KIND_RELAY_LIST = 10002
+            private const val KIND_METADATA = 0
+            private const val PEOPLE_PER_FILTER = 200
+            private const val OPEN_DEBOUNCE_MS = 400L
         }
     }
