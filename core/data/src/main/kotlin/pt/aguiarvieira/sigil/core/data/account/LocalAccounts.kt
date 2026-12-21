@@ -9,6 +9,7 @@ import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +28,7 @@ class LocalAccounts
         private val store: LocalKeyStore,
         private val accounts: AccountStore,
         private val signers: SignerProvider,
+        private val dao: NostrDao,
     ) {
         /** A fresh key, stored and signed in. */
         suspend fun create(): PublicKey {
@@ -105,12 +107,20 @@ class LocalAccounts
         /** Signs out of a signer-app, bunker or read-only account (the bunker client key goes too). */
         suspend fun signOut() {
             store.delete(KeySlot.BunkerClient)
+            clearPrivateData()
             accounts.signOut()
+        }
+
+        /** Opened DMs are plaintext: they leave with the account. */
+        private suspend fun clearPrivateData() {
+            dao.clearMessages()
+            dao.clearGiftWraps()
         }
 
         /** Deletes the key from this device and signs out. Irreversible without a backup. */
         suspend fun forget() {
             store.delete()
+            clearPrivateData()
             accounts.signOut()
         }
 

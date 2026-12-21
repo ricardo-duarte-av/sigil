@@ -5,6 +5,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
@@ -133,7 +134,7 @@ class NostrRefresh
             sync.fetch(
                 DefaultRelays.indexers,
                 pubkeys.chunked(AUTHORS_PER_FILTER).map { chunk ->
-                    Filter(authors = chunk, kinds = listOf(KIND_METADATA, KIND_RELAY_LIST))
+                    Filter(authors = chunk, kinds = listOf(KIND_METADATA, KIND_RELAY_LIST, Nip17.KIND_DM_RELAYS))
                 },
             )
         }
@@ -156,7 +157,7 @@ class NostrRefresh
             const val PROFILE_LIMIT = 100
             const val THREAD_LIMIT = 500
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
-            val ACCOUNT_KINDS = listOf(KIND_METADATA, KIND_FOLLOWS, KIND_RELAY_LIST)
+            val ACCOUNT_KINDS = listOf(KIND_METADATA, KIND_FOLLOWS, KIND_RELAY_LIST, Nip17.KIND_DM_RELAYS)
             val OWN_ACTION_KINDS = listOf(KIND_REACTION, KIND_REPOST)
             const val OWN_ACTIONS_LIMIT = 500
         }

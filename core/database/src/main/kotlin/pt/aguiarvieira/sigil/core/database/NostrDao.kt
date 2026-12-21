@@ -154,6 +154,70 @@ interface NostrDao {
     @Query("UPDATE outbox SET attempts = attempts + 1 WHERE id = :id")
     suspend fun countAttempt(id: String)
 
+    @Query(
+        """
+        INSERT INTO dm_relay_lists (pubkey, createdAt, relays) VALUES (:pubkey, :createdAt, :relays)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, relays = excluded.relays
+        WHERE excluded.createdAt > dm_relay_lists.createdAt
+        """,
+    )
+    suspend fun upsertDmRelaysIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        relays: String,
+    )
+
+    @Query("SELECT * FROM dm_relay_lists WHERE pubkey = :pubkey")
+    fun dmRelayList(pubkey: String): Flow<DmRelayListEntity?>
+
+    @Query("SELECT * FROM dm_relay_lists WHERE pubkey IN (:pubkeys)")
+    suspend fun dmRelayLists(pubkeys: List<String>): List<DmRelayListEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGiftWrap(wrap: GiftWrapEntity)
+
+    @Query("SELECT * FROM gift_wraps WHERE state = 0 ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun pendingGiftWraps(limit: Int): List<GiftWrapEntity>
+
+    @Query("SELECT COUNT(*) FROM gift_wraps WHERE state = 0")
+    fun pendingGiftWrapCount(): Flow<Int>
+
+    @Query("UPDATE gift_wraps SET state = :state WHERE id = :id")
+    suspend fun setGiftWrapState(
+        id: String,
+        state: Int,
+    )
+
+    @Query("SELECT MAX(createdAt) FROM gift_wraps")
+    suspend fun newestGiftWrap(): Long?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMessage(message: MessageEntity)
+
+    @Query(
+        """
+        SELECT m.room, m.sender, m.content, m.createdAt FROM messages m
+        JOIN (SELECT room, MAX(createdAt) AS last FROM messages GROUP BY room) latest
+            ON latest.room = m.room AND latest.last = m.createdAt
+        GROUP BY m.room
+        ORDER BY m.createdAt DESC
+        """,
+    )
+    fun rooms(): Flow<List<RoomRow>>
+
+    @Query("SELECT * FROM messages WHERE room = :room ORDER BY createdAt DESC LIMIT :limit")
+    fun messages(
+        room: String,
+        limit: Int,
+    ): Flow<List<MessageEntity>>
+
+    /** Decrypted messages and their wraps belong to one account: they go when it signs out. */
+    @Query("DELETE FROM messages")
+    suspend fun clearMessages()
+
+    @Query("DELETE FROM gift_wraps")
+    suspend fun clearGiftWraps()
+
     @Query("SELECT MAX(createdAt) FROM notes WHERE pubkey IN (:authors)")
     suspend fun newestBy(authors: List<String>): Long?
 }

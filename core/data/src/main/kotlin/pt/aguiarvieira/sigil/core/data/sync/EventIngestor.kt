@@ -7,6 +7,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.database.GiftWrapEntity
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
 import pt.aguiarvieira.sigil.core.database.ReactionEntity
@@ -60,6 +62,18 @@ class EventIngestor
 
                 KIND_RELAY_LIST -> {
                     ingestRelayList(event)
+                }
+
+                Nip17.KIND_DM_RELAYS -> {
+                    val relays = Nip10.tagValues(event.tags, "relay").mapNotNull(RelayUrl::parse).distinct()
+                    dao.upsertDmRelaysIfNewer(event.pubKey, event.createdAt, relays.joinToString("\n") { it.value })
+                }
+
+                Nip17.KIND_GIFT_WRAP -> {
+                    // Still sealed: opened later, by DirectMessages, with the account's signer.
+                    dao.insertGiftWrap(
+                        GiftWrapEntity(event.id, event.toJson(), event.createdAt, GiftWrapEntity.PENDING)
+                    )
                 }
 
                 else -> {}

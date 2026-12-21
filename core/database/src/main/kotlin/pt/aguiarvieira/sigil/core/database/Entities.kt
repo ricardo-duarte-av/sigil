@@ -90,3 +90,51 @@ data class OutboxEntity(
     val createdAt: Long,
     val attempts: Int,
 )
+
+/** A NIP-17 DM inbox list (kind 10050): where an author wants gift wraps delivered, newline-separated. */
+@Entity(tableName = "dm_relay_lists")
+data class DmRelayListEntity(
+    @PrimaryKey val pubkey: String,
+    val createdAt: Long,
+    val relays: String,
+)
+
+/**
+ * A NIP-59 gift wrap (kind 1059) as received, still encrypted. [state] says whether it has been
+ * opened into a [MessageEntity], is waiting for the signer, or can't be opened.
+ */
+@Entity(tableName = "gift_wraps", indices = [Index("state"), Index("createdAt")])
+data class GiftWrapEntity(
+    @PrimaryKey val id: String,
+    val json: String,
+    val createdAt: Long,
+    val state: Int,
+) {
+    companion object {
+        const val PENDING = 0
+        const val OPENED = 1
+        const val UNREADABLE = 2
+    }
+}
+
+/**
+ * An opened NIP-17 message (the kind-14 rumor). [room] identifies the conversation: the other
+ * participants' keys, sorted and comma-separated (the account's own key for notes to self).
+ */
+@Entity(tableName = "messages", indices = [Index("room", "createdAt")])
+data class MessageEntity(
+    @PrimaryKey val id: String,
+    val room: String,
+    val sender: String,
+    val createdAt: Long,
+    val content: String,
+    val replyTo: String?,
+)
+
+/** The newest message of a conversation, for the conversation list. */
+data class RoomRow(
+    val room: String,
+    val sender: String,
+    val content: String,
+    val createdAt: Long,
+)

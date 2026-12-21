@@ -50,6 +50,18 @@ class Publisher
             return send(event, relays)
         }
 
+        /** Sends [event] to exactly [relays] (queued like any other), without caching it as ours. */
+        suspend fun publishTo(
+            event: Event,
+            relays: List<RelayUrl>,
+        ): PublishOutcome {
+            val targets = relays.distinct()
+            dao.enqueue(
+                OutboxEntity(event.id, event.toJson(), targets.joinToString("\n") { it.value }, event.createdAt, 0)
+            )
+            return send(event, targets)
+        }
+
         /** Tries every queued event again. */
         suspend fun retryQueued() {
             dao.outbox().forEach { queued ->
@@ -109,7 +121,7 @@ class Publisher
             private const val MAX_ATTEMPTS = 10
             private const val MAX_INBOXES = 20
             private const val PER_INBOX = 2
-            private val INDEXED_KINDS = setOf(0, 3, 10002)
+            private val INDEXED_KINDS = setOf(0, 3, 10002, 10050)
         }
     }
 

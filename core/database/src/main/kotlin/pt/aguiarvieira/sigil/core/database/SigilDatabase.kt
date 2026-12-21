@@ -16,8 +16,11 @@ import kotlinx.coroutines.Dispatchers
         RelayListEntity::class,
         ReactionEntity::class,
         OutboxEntity::class,
+        DmRelayListEntity::class,
+        GiftWrapEntity::class,
+        MessageEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {

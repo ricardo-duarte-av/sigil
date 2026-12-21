@@ -1,0 +1,215 @@
+package pt.aguiarvieira.sigil.core.data.dm
+
+import com.vitorpamplona.quartz.nip01Core.core.Event
+import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
+import com.vitorpamplona.quartz.nip01Core.signers.SignerExceptions
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import pt.aguiarvieira.sigil.core.data.account.Account
+import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.sync.NostrSync
+import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
+import pt.aguiarvieira.sigil.core.data.write.Publisher
+import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
+import pt.aguiarvieira.sigil.core.database.GiftWrapEntity
+import pt.aguiarvieira.sigil.core.database.MessageEntity
+import pt.aguiarvieira.sigil.core.database.NostrDao
+import pt.aguiarvieira.sigil.core.database.RoomRow
+import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Whether the people in a conversation can be messaged, and where. */
+data class Delivery(
+    /** Participants with no relays at all to deliver to (no inbox list, no relay list). */
+    val unreachable: Set<String>,
+    /** Participants who never set up a NIP-17 inbox; their wraps go to their read relays instead. */
+    val noInbox: Set<String>,
+)
+
+/**
+ * NIP-17 private messages: fetches the account's gift wraps from its inbox relays, opens them with
+ * the account's signer, and sends new messages wrapped once per participant to each one's inbox.
+ * Only opened messages are stored in the clear, and they're deleted on sign-out.
+ */
+@Singleton
+class DirectMessages
+    @Inject
+    constructor(
+        private val dao: NostrDao,
+        private val sync: NostrSync,
+        private val signers: SignerProvider,
+        private val publisher: Publisher,
+    ) {
+        private val opening = Mutex()
+
+        val rooms: Flow<List<RoomRow>> = dao.rooms()
+
+        /** Gift wraps fetched but not yet opened (an external signer may be waiting for approval). */
+        val unopened: Flow<Int> = dao.pendingGiftWrapCount()
+
+        fun messages(
+            room: String,
+            limit: Int,
+        ): Flow<List<MessageEntity>> = dao.messages(room, limit)
+
+        /** The account's inbox relays (kind 10050), or null if it never published one. */
+        fun inbox(account: Account): Flow<List<RelayUrl>?> =
+            dao.dmRelayList(account.key.hex).map { list -> list?.relays?.lines()?.mapNotNull(RelayUrl::parse) }
+
+        /** Fetches new gift wraps for [account] and opens what it can. */
+        suspend fun sync(account: Account) {
+            val me = account.key.hex
+            // Wraps are backdated up to two days (NIP-59), so look back that far past the newest one.
+            val since = dao.newestGiftWrap()?.let { it - BACKDATE_SECONDS }
+            sync.fetch(
+                inboxRelays(me),
+                listOf(Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)),
+            )
+            open(account)
+        }
+
+        /**
+         * Opens pending gift wraps. Stops at the first one the signer won't open right now (not
+         * approved, timed out), so a signer app isn't asked again and again; those stay pending.
+         */
+        suspend fun open(account: Account) {
+            val signer = signers.signerFor(account) ?: return
+            opening.withLock {
+                for (wrap in dao.pendingGiftWraps(OPEN_BATCH)) {
+                    val event = Event.fromJsonOrNull(wrap.json)
+                    val state =
+                        try {
+                            event ?: throw NotAMessageException("unparseable")
+                            store(account.key.hex, Nip17.open(event, signer))
+                            GiftWrapEntity.OPENED
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: SignerExceptions) {
+                            if (e.isRetryable()) return@withLock
+                            GiftWrapEntity.UNREADABLE
+                        } catch (
+                            @Suppress("TooGenericExceptionCaught") _: Exception,
+                        ) {
+                            GiftWrapEntity.UNREADABLE
+                        }
+                    dao.setGiftWrapState(wrap.id, state)
+                }
+            }
+        }
+
+        /** Sends [content] to the other participants of [room]. The local copy shows at once. */
+        suspend fun send(
+            account: Account,
+            room: String,
+            content: String,
+            replyTo: String? = null,
+        ): PublishOutcome {
+            val signer = signers.signerFor(account) ?: throw ReadOnlyAccountException()
+            val me = account.key.hex
+            val others = Nip17.participants(me, room) - me
+            val outgoing = Nip17.compose(content, others, signer, replyTo)
+            store(me, outgoing.message)
+            val lists = deliveryLists(outgoing.wraps.map { it.first })
+            var accepted = 0
+            var tried = 0
+            var queued = false
+            for ((recipient, wrap) in outgoing.wraps) {
+                val relays = lists[recipient].orEmpty()
+                if (relays.isEmpty()) continue
+                val outcome = publisher.publishTo(wrap, relays)
+                accepted += outcome.accepted
+                tried += outcome.tried
+                queued = queued || outcome.queued
+            }
+            return PublishOutcome(accepted = accepted, tried = tried, queued = queued)
+        }
+
+        /** Who in [room] can be reached, and how. */
+        suspend fun delivery(
+            account: Account,
+            room: String,
+        ): Delivery {
+            val others = Nip17.participants(account.key.hex, room) - account.key.hex
+            val inboxes = dao.dmRelayLists(others.toList()).associateBy { it.pubkey }
+            val noInbox = others.filter { inboxes[it]?.relays.isNullOrBlank() }.toSet()
+            val lists = dao.relayLists(noInbox.toList()).associateBy { it.pubkey }
+            return Delivery(unreachable = noInbox.filter { lists[it]?.read.isNullOrBlank() }.toSet(), noInbox = noInbox)
+        }
+
+        /** Publishes [relays] as the account's NIP-17 inbox (kind 10050). */
+        suspend fun publishInbox(
+            account: Account,
+            relays: List<RelayUrl>,
+        ): PublishOutcome {
+            val signer = signers.signerFor(account) ?: throw ReadOnlyAccountException()
+            val tags = relays.map { arrayOf("relay", it.value) }.toTypedArray()
+            val event = signer.sign<Event>(System.currentTimeMillis() / MILLIS, Nip17.KIND_DM_RELAYS, tags, "")
+            return publisher.publish(event, extraRelays = relays)
+        }
+
+        /** Fetches the participants' inbox lists (needed before the first message to someone). */
+        suspend fun refreshInboxes(others: Collection<String>) {
+            if (others.isEmpty()) return
+            sync.fetch(
+                DefaultRelays.indexers,
+                listOf(Filter(authors = others.toList(), kinds = listOf(Nip17.KIND_DM_RELAYS, KIND_RELAY_LIST))),
+            )
+        }
+
+        private suspend fun store(
+            me: String,
+            message: OpenedMessage,
+        ) {
+            dao.insertMessage(
+                MessageEntity(
+                    id = message.id,
+                    room = Nip17.room(me, message.recipients + message.sender),
+                    sender = message.sender,
+                    createdAt = message.createdAt,
+                    content = message.content,
+                    replyTo = message.replyTo,
+                ),
+            )
+        }
+
+        /** Where to deliver each participant's wrap: their inbox list, else their read relays. */
+        private suspend fun deliveryLists(pubkeys: List<String>): Map<String, List<RelayUrl>> {
+            val inboxes = dao.dmRelayLists(pubkeys).associateBy { it.pubkey }
+            val lists = dao.relayLists(pubkeys).associateBy { it.pubkey }
+            return pubkeys.associateWith { key ->
+                val inbox = inboxes[key]?.relays.toRelays()
+                inbox.ifEmpty { lists[key]?.read.toRelays().take(FALLBACK_RELAYS) }
+            }
+        }
+
+        /** Where the account's own wraps arrive: its inbox list, else read relays, else the starters. */
+        private suspend fun inboxRelays(me: String): List<RelayUrl> =
+            deliveryLists(listOf(me))[me].orEmpty().ifEmpty { DefaultRelays.starters }
+
+        private fun String?.toRelays(): List<RelayUrl> =
+            this
+                ?.lineSequence()
+                ?.mapNotNull(RelayUrl::parse)
+                ?.toList()
+                .orEmpty()
+
+        private fun SignerExceptions.isRetryable(): Boolean =
+            this is SignerExceptions.ManuallyUnauthorizedException ||
+                this is SignerExceptions.AutomaticallyUnauthorizedException ||
+                this is SignerExceptions.TimedOutException ||
+                this is SignerExceptions.RunningOnBackgroundWithoutAutomaticPermissionException ||
+                this is SignerExceptions.SignerNotFoundException
+
+        companion object {
+            private const val BACKDATE_SECONDS = 2 * 24 * 60 * 60L
+            private const val OPEN_BATCH = 200
+            private const val FALLBACK_RELAYS = 3
+            private const val MILLIS = 1000
+            private const val KIND_RELAY_LIST = 10002
+        }
+    }
