@@ -53,9 +53,7 @@ class EventIngestor
                     ingestRelayList(event)
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
 

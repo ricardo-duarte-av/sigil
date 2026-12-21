@@ -61,13 +61,9 @@ class FakeRelay(
                     )
                 }
 
-                is CloseCmd -> {
-                    Unit
-                }
+                is CloseCmd -> {}
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
 

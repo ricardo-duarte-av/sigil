@@ -64,9 +64,15 @@ class RelayPool(
                                     // Matching the filter guards against relays that ignore part of it.
                                     val fresh = seen.add(event.id) && filters.any { it.match(event) }
                                     when {
-                                        !fresh -> Unit
-                                        event.verify() -> send(RelayMessage.Received(relay.url, event))
-                                        else -> seen.remove(event.id)
+                                        !fresh -> {}
+
+                                        event.verify() -> {
+                                            send(RelayMessage.Received(relay.url, event))
+                                        }
+
+                                        else -> {
+                                            seen.remove(event.id)
+                                        }
                                     }
                                 }
 

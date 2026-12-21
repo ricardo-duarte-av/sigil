@@ -186,13 +186,29 @@ class RelayConnection(
 
     private fun route(message: Message) {
         when (message) {
-            is EventMessage -> subs[message.subId]?.sink?.trySend(Incoming.Ev(message.event))
-            is EoseMessage -> subs[message.subId]?.sink?.trySend(Incoming.Eose)
-            is ClosedMessage -> subs.remove(message.subId)?.sink?.trySend(Incoming.Closed(message.message))
-            is OkMessage -> pendingOks[message.eventId]?.complete(message)
-            is AuthMessage -> authChallenge = message.challenge
-            is NoticeMessage -> Unit
-            else -> Unit
+            is EventMessage -> {
+                subs[message.subId]?.sink?.trySend(Incoming.Ev(message.event))
+            }
+
+            is EoseMessage -> {
+                subs[message.subId]?.sink?.trySend(Incoming.Eose)
+            }
+
+            is ClosedMessage -> {
+                subs.remove(message.subId)?.sink?.trySend(Incoming.Closed(message.message))
+            }
+
+            is OkMessage -> {
+                pendingOks[message.eventId]?.complete(message)
+            }
+
+            is AuthMessage -> {
+                authChallenge = message.challenge
+            }
+
+            is NoticeMessage -> {}
+
+            else -> {}
         }
     }
 
