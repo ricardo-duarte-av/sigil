@@ -87,6 +87,20 @@ class Notifications
             if (missing.isNotEmpty()) {
                 sync.fetch(router.route(listOf(account.hex)).keys, listOf(Filter(ids = missing)))
             }
+            // Whoever replied or reacted, so they show with a name.
+            val actors =
+                dao
+                    .notifications(account.hex, pTag(account), LIMIT)
+                    .first()
+                    .map { it.actor }
+                    .distinct()
+            val nameless = actors - dao.knownProfiles(actors).toSet()
+            if (nameless.isNotEmpty()) {
+                sync.fetch(
+                    DefaultRelays.indexers + DefaultRelays.starters,
+                    nameless.chunked(LIMIT).map { Filter(authors = it, kinds = listOf(KIND_METADATA)) },
+                )
+            }
         }
 
         /** Keeps a subscription open on the inbox relays for new notifications while collected. */
@@ -130,6 +144,7 @@ class Notifications
             private const val LIMIT = 300
             private const val TARGETS = 300
             private const val KIND_NOTE = 1
+            private const val KIND_METADATA = 0
             private const val KIND_REACTION = 7
             private val KINDS = listOf(1, 6, 7, 16)
 

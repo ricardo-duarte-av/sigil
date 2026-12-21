@@ -167,8 +167,9 @@ fun HomeRoute(
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 modifier =
                     Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = padding.calculateBottomPadding())
+                        // Bottom-end, like a FAB: collapsed, the toolbar leaves just the FAB in its usual place.
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = padding.calculateBottomPadding(), end = 16.dp)
                         .offset(y = -FloatingToolbarDefaults.ScreenOffset),
             ) {
                 IconButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {

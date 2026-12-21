@@ -88,6 +88,23 @@ class NostrRefresh
         /** Recent notes from the starter relays, for Global. */
         suspend fun syncGlobal() {
             sync.fetch(DefaultRelays.starters, listOf(Filter(kinds = listOf(KIND_NOTE), limit = GLOBAL_LIMIT)))
+            syncMissingProfiles()
+        }
+
+        /**
+         * Fetches profiles for the authors of recent notes the cache has no profile for (Global and
+         * threads bring in strangers). Asked of the indexers and the starter relays, where most
+         * profiles are; someone who never published one stays a short npub.
+         */
+        suspend fun syncMissingProfiles() {
+            val missing = dao.authorsWithoutProfile(MISSING_PROFILES)
+            if (missing.isEmpty()) return
+            sync.fetch(
+                DefaultRelays.indexers + DefaultRelays.starters,
+                missing.chunked(AUTHORS_PER_FILTER).map { chunk ->
+                    Filter(authors = chunk, kinds = listOf(KIND_METADATA, KIND_RELAY_LIST))
+                },
+            )
         }
 
         /** A profile, its lists, and its recent notes from the author's own write relays. */
@@ -119,6 +136,7 @@ class NostrRefresh
                     Filter(kinds = listOf(KIND_NOTE), tags = mapOf("e" to listOf(root)), limit = THREAD_LIMIT),
                 ),
             )
+            syncMissingProfiles()
         }
 
         /** Profiles (and relay lists, for routing) of whichever [pubkeys] the cache doesn't know yet. */
@@ -154,6 +172,7 @@ class NostrRefresh
 
             // Public relays' kind-1 stream is about half machine traffic (dropped at ingest).
             const val GLOBAL_LIMIT = 300
+            const val MISSING_PROFILES = 400
             const val PROFILE_LIMIT = 100
             const val THREAD_LIMIT = 500
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)

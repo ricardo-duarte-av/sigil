@@ -85,6 +85,16 @@ interface NostrDao {
     @Query("SELECT * FROM profiles WHERE pubkey IN (:pubkeys)")
     fun profiles(pubkeys: List<String>): Flow<List<ProfileEntity>>
 
+    /** Authors of the newest cached notes who have no cached profile yet. */
+    @Query(
+        """
+        SELECT n.pubkey FROM notes n LEFT JOIN profiles p ON p.pubkey = n.pubkey
+        WHERE p.pubkey IS NULL
+        GROUP BY n.pubkey ORDER BY MAX(n.createdAt) DESC LIMIT :limit
+        """,
+    )
+    suspend fun authorsWithoutProfile(limit: Int): List<String>
+
     @Query("SELECT pubkey FROM profiles WHERE pubkey IN (:pubkeys)")
     suspend fun knownProfiles(pubkeys: List<String>): List<String>
 
