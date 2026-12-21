@@ -9,6 +9,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import pt.aguiarvieira.sigil.background.AskForNotifications
 import pt.aguiarvieira.sigil.core.designsystem.theme.SigilTheme
 import pt.aguiarvieira.sigil.feature.onboarding.OnboardingRoute
 import pt.aguiarvieira.sigil.navigation.SigilApp
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
                     is RootState.SignedIn -> {
                         SignerBridge(root.signerLauncher(current.account))
                         BunkerAuthPages(root.bunkerAuthUrls)
+                        AskForNotifications()
                         SigilApp(account = current.account.key)
                     }
                 }

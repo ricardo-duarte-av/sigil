@@ -7,4 +7,24 @@
     <string name="nav_notifications">Notifications</string>
     <string name="nav_profile">Profile</string>
     <string name="coming_soon">Arriving in a later milestone</string>
+    <string name="channel_messages">Private messages</string>
+    <string name="channel_mentions">Replies and mentions</string>
+    <string name="channel_activity">Likes and reposts</string>
+    <string name="notify_you">You</string>
+    <string name="notify_message_hidden">New private message</string>
+    <plurals name="notify_locked">
+        <item quantity="one">%1$d new private message</item>
+        <item quantity="other">%1$d new private messages</item>
+    </plurals>
+    <string name="notify_locked_text">Open Sigil so your signer can decrypt it</string>
+    <string name="notify_replied">%1$s replied or mentioned you</string>
+    <string name="notify_activity">New on your notes: %1$s</string>
+    <plurals name="notify_likes">
+        <item quantity="one">%1$d like</item>
+        <item quantity="other">%1$d likes</item>
+    </plurals>
+    <plurals name="notify_reposts">
+        <item quantity="one">%1$d repost</item>
+        <item quantity="other">%1$d reposts</item>
+    </plurals>
 </resources>

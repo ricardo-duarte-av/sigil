@@ -5,6 +5,7 @@ import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.signers.SignerExceptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pt.aguiarvieira.sigil.core.data.account.Account
+import pt.aguiarvieira.sigil.core.data.account.BunkerException
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
@@ -58,6 +60,15 @@ class DirectMessages
         /** Gift wraps fetched but not yet opened (an external signer may be waiting for approval). */
         val unopened: Flow<Int> = dao.pendingGiftWrapCount()
 
+        /** Messages others sent [account] after [since] (epoch seconds), newest first. */
+        suspend fun receivedSince(
+            account: Account,
+            since: Long,
+        ): List<MessageEntity> = dao.messagesFromOthers(account.key.hex, since, NOTIFY_LIMIT)
+
+        /** Gift wraps the signer hasn't opened yet. */
+        suspend fun unopenedCount(): Int = dao.pendingGiftWrapTotal()
+
         fun messages(
             room: String,
             limit: Int,
@@ -67,8 +78,14 @@ class DirectMessages
         fun inbox(account: Account): Flow<List<RelayUrl>?> =
             dao.dmRelayList(account.key.hex).map { list -> list?.relays?.lines()?.mapNotNull(RelayUrl::parse) }
 
-        /** Fetches new gift wraps for [account] and opens what it can. */
-        suspend fun sync(account: Account) {
+        /**
+         * Fetches new gift wraps for [account] and, if [open], opens what it can. Background work
+         * passes false for signer apps, which need the app on screen to ask the user.
+         */
+        suspend fun sync(
+            account: Account,
+            open: Boolean = true,
+        ) {
             val me = account.key.hex
             // Wraps are backdated up to two days (NIP-59), so look back that far past the newest one.
             val since = dao.newestGiftWrap()?.let { it - BACKDATE_SECONDS }
@@ -76,7 +93,7 @@ class DirectMessages
                 inboxRelays(me),
                 listOf(Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)),
             )
-            open(account)
+            if (open) open(account)
         }
 
         /**
@@ -93,11 +110,15 @@ class DirectMessages
                             event ?: throw NotAMessageException("unparseable")
                             store(account.key.hex, Nip17.open(event, signer))
                             GiftWrapEntity.OPENED
+                        } catch (_: TimeoutCancellationException) {
+                            return@withLock // A bunker that didn't answer: try again later.
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: SignerExceptions) {
                             if (e.isRetryable()) return@withLock
                             GiftWrapEntity.UNREADABLE
+                        } catch (_: BunkerException) {
+                            return@withLock // A bunker's error may be a refusal, not a bad message: keep it.
                         } catch (
                             @Suppress("TooGenericExceptionCaught") _: Exception,
                         ) {
@@ -213,23 +234,10 @@ class DirectMessages
         private suspend fun inboxRelays(me: String): List<RelayUrl> =
             deliveryLists(listOf(me))[me].orEmpty().ifEmpty { DefaultRelays.starters }
 
-        private fun String?.toRelays(): List<RelayUrl> =
-            this
-                ?.lineSequence()
-                ?.mapNotNull(RelayUrl::parse)
-                ?.toList()
-                .orEmpty()
-
-        private fun SignerExceptions.isRetryable(): Boolean =
-            this is SignerExceptions.ManuallyUnauthorizedException ||
-                this is SignerExceptions.AutomaticallyUnauthorizedException ||
-                this is SignerExceptions.TimedOutException ||
-                this is SignerExceptions.RunningOnBackgroundWithoutAutomaticPermissionException ||
-                this is SignerExceptions.SignerNotFoundException
-
         companion object {
             private const val BACKDATE_SECONDS = 2 * 24 * 60 * 60L
             private const val OPEN_BATCH = 200
+            private const val NOTIFY_LIMIT = 20
             private const val FALLBACK_RELAYS = 3
             private const val MILLIS = 1000
             private const val KIND_RELAY_LIST = 10002
@@ -238,3 +246,18 @@ class DirectMessages
             private const val OPEN_DEBOUNCE_MS = 400L
         }
     }
+
+private fun String?.toRelays(): List<RelayUrl> =
+    this
+        ?.lineSequence()
+        ?.mapNotNull(RelayUrl::parse)
+        ?.toList()
+        .orEmpty()
+
+/** The signer said "not now" (not approved, timed out, app missing): the message may open later. */
+private fun SignerExceptions.isRetryable(): Boolean =
+    this is SignerExceptions.ManuallyUnauthorizedException ||
+        this is SignerExceptions.AutomaticallyUnauthorizedException ||
+        this is SignerExceptions.TimedOutException ||
+        this is SignerExceptions.RunningOnBackgroundWithoutAutomaticPermissionException ||
+        this is SignerExceptions.SignerNotFoundException

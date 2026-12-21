@@ -213,6 +213,17 @@ interface NostrDao {
         limit: Int,
     ): Flow<List<MessageEntity>>
 
+    /** Messages from others newer than [since], newest first (for system notifications). */
+    @Query("SELECT * FROM messages WHERE sender != :me AND createdAt > :since ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun messagesFromOthers(
+        me: String,
+        since: Long,
+        limit: Int,
+    ): List<MessageEntity>
+
+    @Query("SELECT COUNT(*) FROM gift_wraps WHERE state = 0")
+    suspend fun pendingGiftWrapTotal(): Int
+
     /** Decrypted messages and their wraps belong to one account: they go when it signs out. */
     @Query("DELETE FROM messages")
     suspend fun clearMessages()
