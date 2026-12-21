@@ -50,3 +50,14 @@ spotless {
         ktlint(libs.versions.ktlint.get())
     }
 }
+
+// Hilt generates unit-test sources even in modules without tests; that isn't a misconfiguration.
+subprojects {
+    tasks.withType<Test>().configureEach {
+        failOnNoDiscoveredTests.set(false)
+        testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
+}

@@ -39,6 +39,15 @@ class FakeRelay(
     }
 
     private inner class Listener : WebSocketListener() {
+        /** Answer the client's close frame, so the connection finishes and the server can shut down. */
+        override fun onClosing(
+            webSocket: WebSocket,
+            code: Int,
+            reason: String,
+        ) {
+            webSocket.close(code, null)
+        }
+
         override fun onMessage(
             webSocket: WebSocket,
             text: String,

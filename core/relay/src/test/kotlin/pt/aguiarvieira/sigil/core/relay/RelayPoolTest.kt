@@ -23,7 +23,8 @@ class RelayPoolTest {
     private val serverB = MockWebServer()
     private lateinit var relayA: FakeRelay
     private lateinit var relayB: FakeRelay
-    private val pool = RelayPool()
+    private val client = RelayPool.defaultClient()
+    private val pool = RelayPool(client)
     private val signer = NostrSignerInternal(KeyPair())
 
     @Before
@@ -36,6 +37,8 @@ class RelayPoolTest {
 
     @After
     fun stop() {
+        // Sockets a test left open would keep the servers from shutting down.
+        client.dispatcher.cancelAll()
         serverA.close()
         serverB.close()
     }
