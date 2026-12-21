@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
+import pt.aguiarvieira.sigil.core.data.background.BackgroundSchedule
 import pt.aguiarvieira.sigil.core.data.background.BackgroundStatus
 import pt.aguiarvieira.sigil.core.data.notifications.Notification
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
@@ -46,6 +47,7 @@ data class NotificationsState(
     val loading: Boolean = true,
     /** The last background check, to show the job is alive (null until it first runs). */
     val background: BackgroundRun? = null,
+    val schedule: BackgroundSchedule? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,8 +71,8 @@ class NotificationsViewModel
             }
 
         val state: StateFlow<NotificationsState> =
-            combine(groups, status, seenBefore, background.last) { list, status, seen, run ->
-                status.copy(groups = group(list, seen ?: Long.MAX_VALUE), background = run)
+            combine(groups, status, seenBefore, background.last, background.schedule) { list, status, seen, run, plan ->
+                status.copy(groups = group(list, seen ?: Long.MAX_VALUE), background = run, schedule = plan)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotificationsState())
 
         init {

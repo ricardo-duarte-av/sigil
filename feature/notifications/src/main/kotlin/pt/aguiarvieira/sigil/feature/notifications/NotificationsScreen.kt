@@ -10,14 +10,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +35,15 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -41,13 +51,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
+import pt.aguiarvieira.sigil.core.data.background.BackgroundSchedule
 import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.notifications.Notification
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.relativeTime
+import java.text.DateFormat
+import java.util.Date
 
 /** Replies and mentions, and reactions and reposts gathered per note. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -55,9 +70,13 @@ import pt.aguiarvieira.sigil.core.ui.relativeTime
 fun NotificationsRoute(
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
+    onTestBackground: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
+    val snackbar = LocalSnackbar.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pull = rememberPullToRefreshState()
@@ -66,7 +85,20 @@ fun NotificationsRoute(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.notifications_title)) },
-                subtitle = { Text(backgroundLine(state.background)) },
+                subtitle = { Text(backgroundLine(state.background, state.schedule)) },
+                actions = {
+                    BackgroundMenu(
+                        state = state,
+                        onTest = {
+                            onTestBackground()
+                            scope.launch {
+                                snackbar.showSnackbar(
+                                    resources.getString(R.string.background_test_started)
+                                )
+                            }
+                        },
+                    )
+                },
                 scrollBehavior = scroll,
             )
         },
@@ -226,23 +258,83 @@ private fun headline(group: NotificationGroup): String {
 private fun isEmojiReaction(content: String): Boolean =
     content.isNotBlank() && content != "+" && content.length <= EMOJI_MAX
 
-/** "Checked in the background 4m ago", plus why it stayed quiet when that's worth knowing. */
+/** When the last background check ran (or when the next is due), and anything that went wrong. */
 @Composable
-private fun backgroundLine(run: BackgroundRun?): String {
-    if (run == null) return stringResource(R.string.background_never)
+private fun backgroundLine(
+    run: BackgroundRun?,
+    schedule: BackgroundSchedule?,
+): String {
+    if (run == null) {
+        return when {
+            schedule == null -> stringResource(R.string.background_not_scheduled)
+            schedule.nextAt != null -> stringResource(R.string.background_next, clock(schedule.nextAt))
+            else -> stringResource(R.string.background_never)
+        }
+    }
     val checked = stringResource(R.string.background_checked, relativeTime(run.at))
     val reason =
-        when (run.quiet) {
-            QuietReason.NotificationsOff -> R.string.background_notifications_off
-            QuietReason.FirstRun -> R.string.background_first_run
+        when {
+            run.errors != null -> stringResource(R.string.background_errors)
+            run.quiet == QuietReason.NotificationsOff -> stringResource(R.string.background_notifications_off)
+            run.quiet == QuietReason.FirstRun -> stringResource(R.string.background_first_run)
             else -> null
         }
-    return if (reason == null) checked else "$checked · ${stringResource(reason)}"
+    return if (reason == null) checked else "$checked · $reason"
 }
+
+/** The background check's details, and a way to test it with Sigil off screen. */
+@Composable
+private fun BackgroundMenu(
+    state: NotificationsState,
+    onTest: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.background_menu))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val details =
+                listOfNotNull(
+                    state.schedule?.let {
+                        stringResource(R.string.background_state, it.state, it.nextAt?.let(::clock) ?: "?", it.attempts)
+                    } ?: stringResource(R.string.background_not_scheduled),
+                    state.background?.let {
+                        stringResource(
+                            R.string.background_last,
+                            clock(it.at * MILLIS),
+                            it.messages,
+                            it.activity,
+                            it.quiet?.name ?: "-"
+                        )
+                    },
+                    state.background?.errors,
+                )
+            details.forEach { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).widthIn(max = 280.dp),
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.background_test)) },
+                onClick = {
+                    open = false
+                    onTest()
+                },
+            )
+        }
+    }
+}
+
+private fun clock(epochMillis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMillis))
 
 private fun Notification.displayName(): String = actorName ?: (actor.npub.take(NPUB_PREVIEW) + "…")
 
 private const val AVATARS = 5
+private const val MILLIS = 1000L
 private const val REPLY_LINES = 4
 private const val NOTE_LINES = 2
 private const val EMOJI_MAX = 8

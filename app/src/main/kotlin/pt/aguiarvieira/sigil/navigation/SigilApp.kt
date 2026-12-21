@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -32,6 +33,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
@@ -182,7 +184,14 @@ private fun Shell(
                             },
                         )
                     }
-                    entry<NotificationsKey> { NotificationsRoute(onOpenNote = openNote, onOpenProfile = openProfile) }
+                    entry<NotificationsKey> {
+                        val context = LocalContext.current
+                        NotificationsRoute(
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onTestBackground = { SyncWorker.testSoon(context) },
+                        )
+                    }
                     entry<ProfileKey> {
                         ProfileRoute(
                             key = account,
