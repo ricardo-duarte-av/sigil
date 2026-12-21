@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -118,7 +119,6 @@ class ConversationsViewModel
                     } finally {
                         status.update { it.copy(syncing = false) }
                     }
-                    dms.live(acc).collect()
                 }
             }
             viewModelScope.launch {
@@ -126,6 +126,15 @@ class ConversationsViewModel
                     .map { rows -> rows.flatMap { roomMembers(it.room) }.toSet() }
                     .distinctUntilChanged()
                     .collectLatest { dms.refreshPeople(it) }
+            }
+        }
+
+        /** Runs while the screen is visible: live delivery, and everything shown counts as seen. */
+        suspend fun whileVisible() {
+            val acc = account.filterNotNull().first()
+            coroutineScope {
+                launch { dms.live(acc).collect() }
+                combine(dms.rooms, dms.unopened) { _, _ -> }.collect { dms.markAllSeen() }
             }
         }
 

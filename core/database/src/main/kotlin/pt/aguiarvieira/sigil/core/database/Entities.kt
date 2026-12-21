@@ -110,6 +110,10 @@ data class GiftWrapEntity(
     val json: String,
     val createdAt: Long,
     val state: Int,
+    /** The message it opened into, once [OPENED]. */
+    val messageId: String? = null,
+    /** Already announced in a system notification, or seen on the Messages screen. */
+    val announced: Boolean = false,
 ) {
     companion object {
         const val PENDING = 0

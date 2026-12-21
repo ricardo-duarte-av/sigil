@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 
 @Database(
@@ -20,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
         GiftWrapEntity::class,
         MessageEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -28,8 +31,9 @@ abstract class SigilDatabase : RoomDatabase() {
 
     companion object {
         /**
-         * A cache of what relays hold: on any schema change it is dropped and refilled from the
-         * relays, so there are no migrations.
+         * Mostly a cache of what relays hold: older schemas are dropped and refilled from the
+         * relays. From version 4 on, changes migrate, because opened private messages would
+         * otherwise have to be decrypted again (a prompt per message with a signer app).
          */
         fun build(
             context: Context,
@@ -45,8 +49,19 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
+                .addMigrations(MIGRATION_4_5)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
     }
 }
+
+/** Gift wraps learn which message they opened into and whether they were announced. */
+internal val MIGRATION_4_5 =
+    object : Migration(4, 5) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE gift_wraps ADD COLUMN messageId TEXT")
+            // Everything received before this version counts as already announced: no backlog.
+            connection.execSQL("ALTER TABLE gift_wraps ADD COLUMN announced INTEGER NOT NULL DEFAULT 1")
+        }
+    }

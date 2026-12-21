@@ -14,7 +14,6 @@ import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
@@ -57,47 +56,54 @@ class SystemNotifications
         /** Posts what's new since the last check and reports what it found (and why it stayed quiet). */
         suspend fun post(account: Account): BackgroundRun {
             val hex = account.key.hex
-            val prefs = context.notifiedStore.data.first()
-            val dmSince = prefs[key(DM, hex)]
-            val activitySince = prefs[key(ACTIVITY, hex)]
-            val pendingBefore = prefs[intPreferencesKey("pending_$hex")] ?: 0
             val now = System.currentTimeMillis() / MILLIS
-            val pending = dms.unopenedCount()
-            if (dmSince == null || activitySince == null) {
-                remember(hex, now, now, pending)
+            val activitySince = context.notifiedStore.data.first()[key(ACTIVITY, hex)]
+            if (activitySince == null) {
+                // First run: only the notifications feed has a backlog to skip; DMs track each message.
+                rememberActivity(hex, now)
                 return BackgroundRun(now, 0, 0, QuietReason.FirstRun)
             }
-            val messages = dms.receivedSince(account, dmSince)
+            val dms = dms.unannounced(account)
             val activity =
                 notifications.feed(account.key, ACTIVITY_WINDOW).first().filter {
                     it.createdAt >
                         activitySince
                 }
-            remember(
-                hex,
-                dm = messages.maxOfOrNull { it.createdAt } ?: dmSince,
-                activity = activity.maxOfOrNull { it.createdAt } ?: activitySince,
-                pending = pending,
-            )
-            val locked = messages.isEmpty() && pending > pendingBefore
             val quiet =
                 when {
-                    messages.isEmpty() && activity.isEmpty() && !locked -> QuietReason.NothingNew
-                    appOnScreen() -> QuietReason.AppOnScreen
+                    dms.messages.isEmpty() && dms.sealed == 0 && activity.isEmpty() -> QuietReason.NothingNew
+
+                    // Not marked: they're announced once Sigil leaves the screen, unless Messages shows them first.
+                    appOnScreen() -> return BackgroundRun(
+                        now,
+                        dms.messages.size + dms.sealed,
+                        activity.size,
+                        QuietReason.AppOnScreen
+                    )
+
                     !canNotify() -> QuietReason.NotificationsOff
+
                     else -> null
                 }
-            if (quiet == null) announce(messages, activity, if (locked) pending else 0)
-            return BackgroundRun(now, messages.size + if (locked) pending else 0, activity.size, quiet)
+            if (quiet == null) announce(dms.messages, activity, dms.sealed)
+            this.dms.markAnnounced(dms.wrapIds)
+            activity.maxOfOrNull { it.createdAt }?.let { rememberActivity(hex, it) }
+            return BackgroundRun(now, dms.messages.size + dms.sealed, activity.size, quiet)
         }
 
         /**
-         * The app is leaving the screen: everything up to now could be seen there, so later checks
-         * announce only what arrives after this.
+         * Sigil is leaving the screen: notes and reactions were there to see in the app, so later
+         * checks announce only newer ones. (Private messages count as seen only on the Messages screen.)
          */
         suspend fun markShown(account: Account) {
-            val now = System.currentTimeMillis() / MILLIS
-            remember(account.key.hex, now, now, dms.unopenedCount())
+            rememberActivity(account.key.hex, System.currentTimeMillis() / MILLIS)
+        }
+
+        private suspend fun rememberActivity(
+            hex: String,
+            at: Long,
+        ) {
+            context.notifiedStore.edit { it[key(ACTIVITY, hex)] = at }
         }
 
         private suspend fun announce(
@@ -114,19 +120,6 @@ class SystemNotifications
             if (locked > 0) notifyLockedMessages(locked)
             activity.filter { it.kind == NotificationKind.Reply }.take(MAX_REPLIES).forEach(::notifyReply)
             notifyReactions(activity.filter { it.kind != NotificationKind.Reply })
-        }
-
-        private suspend fun remember(
-            hex: String,
-            dm: Long,
-            activity: Long,
-            pending: Int,
-        ) {
-            context.notifiedStore.edit {
-                it[key(DM, hex)] = dm
-                it[key(ACTIVITY, hex)] = activity
-                it[intPreferencesKey("pending_$hex")] = pending
-            }
         }
 
         private fun notifyMessages(
@@ -282,7 +275,6 @@ class SystemNotifications
             const val CHANNEL_MESSAGES = "messages"
             const val CHANNEL_MENTIONS = "mentions"
             const val CHANNEL_ACTIVITY = "activity"
-            private const val DM = "dm"
             private const val ACTIVITY = "activity"
             private const val MILLIS = 1000
             private const val ACTIVITY_WINDOW = 100

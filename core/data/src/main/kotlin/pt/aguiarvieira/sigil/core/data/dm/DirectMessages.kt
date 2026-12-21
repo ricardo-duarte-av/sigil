@@ -31,6 +31,13 @@ import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Private messages nobody has been told about: opened ones, and a count of still-sealed ones. */
+data class Unannounced(
+    val messages: List<MessageEntity>,
+    val sealed: Int,
+    val wrapIds: List<String>,
+)
+
 /** Whether the people in a conversation can be messaged, and where. */
 data class Delivery(
     /** Participants with no relays at all to deliver to (no inbox list, no relay list). */
@@ -60,14 +67,24 @@ class DirectMessages
         /** Gift wraps fetched but not yet opened (an external signer may be waiting for approval). */
         val unopened: Flow<Int> = dao.pendingGiftWrapCount()
 
-        /** Messages others sent [account] after [since] (epoch seconds), newest first. */
-        suspend fun receivedSince(
-            account: Account,
-            since: Long,
-        ): List<MessageEntity> = dao.messagesFromOthers(account.key.hex, since, NOTIFY_LIMIT)
+        /**
+         * What hasn't been announced or seen yet: messages from others (opened) and how many are
+         * still sealed. [Unannounced.wrapIds] are marked with [markAnnounced] once told.
+         */
+        suspend fun unannounced(account: Account): Unannounced {
+            val wraps = dao.unannouncedGiftWraps()
+            val opened = wraps.mapNotNull { it.messageId }
+            val messages = dao.messagesByIds(opened).filter { it.sender != account.key.hex }
+            val sealed = wraps.count { it.state == GiftWrapEntity.PENDING }
+            return Unannounced(messages.sortedByDescending { it.createdAt }, sealed, wraps.map { it.id })
+        }
 
-        /** Gift wraps the signer hasn't opened yet. */
-        suspend fun unopenedCount(): Int = dao.pendingGiftWrapTotal()
+        suspend fun markAnnounced(wrapIds: List<String>) {
+            wrapIds.chunked(ID_CHUNK).forEach { dao.markGiftWrapsAnnounced(it) }
+        }
+
+        /** The Messages screen is showing: whatever has arrived counts as seen. */
+        suspend fun markAllSeen() = dao.markAllGiftWrapsAnnounced()
 
         fun messages(
             room: String,
@@ -108,8 +125,10 @@ class DirectMessages
                     val state =
                         try {
                             event ?: throw NotAMessageException("unparseable")
-                            store(account.key.hex, Nip17.open(event, signer))
-                            GiftWrapEntity.OPENED
+                            val message = Nip17.open(event, signer)
+                            store(account.key.hex, message)
+                            dao.markGiftWrapOpened(wrap.id, message.id)
+                            continue
                         } catch (_: TimeoutCancellationException) {
                             return@withLock // A bunker that didn't answer: try again later.
                         } catch (e: CancellationException) {
@@ -237,7 +256,7 @@ class DirectMessages
         companion object {
             private const val BACKDATE_SECONDS = 2 * 24 * 60 * 60L
             private const val OPEN_BATCH = 200
-            private const val NOTIFY_LIMIT = 20
+            private const val ID_CHUNK = 500
             private const val FALLBACK_RELAYS = 3
             private const val MILLIS = 1000
             private const val KIND_RELAY_LIST = 10002

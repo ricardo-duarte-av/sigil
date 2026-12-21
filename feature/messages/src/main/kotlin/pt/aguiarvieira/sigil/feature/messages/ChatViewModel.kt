@@ -11,6 +11,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -115,8 +117,16 @@ class ChatViewModel
                 account.filterNotNull().distinctUntilChangedBy { it.key }.collectLatest { acc ->
                     dms.refreshPeople(members)
                     delivery.value = dms.delivery(acc, room)
-                    dms.live(acc).collect()
                 }
+            }
+        }
+
+        /** Runs while the chat is visible: live delivery, and what's shown counts as seen. */
+        suspend fun whileVisible() {
+            val acc = account.filterNotNull().first()
+            coroutineScope {
+                launch { dms.live(acc).collect() }
+                messages.collect { dms.markAllSeen() }
             }
         }
 

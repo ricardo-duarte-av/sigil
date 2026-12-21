@@ -201,6 +201,25 @@ interface NostrDao {
         state: Int,
     )
 
+    @Query("UPDATE gift_wraps SET state = 1, messageId = :messageId WHERE id = :id")
+    suspend fun markGiftWrapOpened(
+        id: String,
+        messageId: String,
+    )
+
+    /** Wraps nobody has been told about yet (unreadable ones aren't worth telling). */
+    @Query("SELECT * FROM gift_wraps WHERE announced = 0 AND state != 2")
+    suspend fun unannouncedGiftWraps(): List<GiftWrapEntity>
+
+    @Query("UPDATE gift_wraps SET announced = 1 WHERE id IN (:ids)")
+    suspend fun markGiftWrapsAnnounced(ids: List<String>)
+
+    @Query("UPDATE gift_wraps SET announced = 1 WHERE announced = 0")
+    suspend fun markAllGiftWrapsAnnounced()
+
+    @Query("SELECT * FROM messages WHERE id IN (:ids)")
+    suspend fun messagesByIds(ids: List<String>): List<MessageEntity>
+
     @Query("SELECT MAX(createdAt) FROM gift_wraps")
     suspend fun newestGiftWrap(): Long?
 
