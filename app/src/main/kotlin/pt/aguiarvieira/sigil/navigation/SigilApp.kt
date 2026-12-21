@@ -15,9 +15,11 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,8 +62,17 @@ import pt.aguiarvieira.sigil.home.PlaceholderScreen
 fun SigilApp(
     account: PublicKey,
     modifier: Modifier = Modifier,
+    launch: LaunchTarget? = null,
+    onLaunchHandle: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(HomeKey)
+    val onLaunchHandleNow by rememberUpdatedState(onLaunchHandle)
+    LaunchedEffect(launch) {
+        if (launch != null) {
+            backStack.open(launch)
+            onLaunchHandleNow()
+        }
+    }
     val current = TopLevel.entries.firstOrNull { it.key == backStack.firstOrNull() } ?: TopLevel.Home
     val openNote: (String, PublicKey?) -> Unit = { id, author -> backStack.add(NoteKey(id, author?.hex)) }
     val openProfile: (PublicKey) -> Unit = { key ->
@@ -249,6 +260,30 @@ private fun Shell(
 
 private val SNACKBAR_LIFT = 88.dp
 private const val MAX_BADGE = 99
+
+/** Notification taps land on their tab (and conversation); links open on top of where the user is. */
+private fun NavBackStack<NavKey>.open(target: LaunchTarget) {
+    when (target) {
+        LaunchTarget.Messages, is LaunchTarget.Chat -> {
+            clear()
+            add(MessagesKey)
+            if (target is LaunchTarget.Chat) add(ChatKey(target.room))
+        }
+
+        LaunchTarget.Notifications -> {
+            clear()
+            add(NotificationsKey)
+        }
+
+        is LaunchTarget.Note -> {
+            add(NoteKey(target.id, target.author))
+        }
+
+        is LaunchTarget.Profile -> {
+            add(UserKey(target.pubkey))
+        }
+    }
+}
 
 private fun NavBackStack<NavKey>.pop() {
     if (size > 1) removeAt(lastIndex)

@@ -24,7 +24,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import pt.aguiarvieira.sigil.MainActivity
 import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Profile
@@ -35,6 +34,7 @@ import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
 import pt.aguiarvieira.sigil.core.database.MessageEntity
+import pt.aguiarvieira.sigil.navigation.LaunchTarget
 import javax.inject.Inject
 import javax.inject.Singleton
 import pt.aguiarvieira.sigil.core.data.notifications.Notification as Activity
@@ -141,12 +141,12 @@ class SystemNotifications
                 style.addMessage(message.content, message.createdAt * MILLIS, sender)
             }
             val hidden =
-                builder(CHANNEL_MESSAGES)
+                builder(CHANNEL_MESSAGES, LaunchTarget.Chat(room), room.hashCode())
                     .setContentTitle(context.getString(R.string.notify_message_hidden))
                     .build()
             notify(
                 room.hashCode(),
-                builder(CHANNEL_MESSAGES)
+                builder(CHANNEL_MESSAGES, LaunchTarget.Chat(room), room.hashCode())
                     .setStyle(style)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -159,7 +159,7 @@ class SystemNotifications
         private fun notifyLockedMessages(count: Int) {
             notify(
                 LOCKED_ID,
-                builder(CHANNEL_MESSAGES)
+                builder(CHANNEL_MESSAGES, LaunchTarget.Messages, LOCKED_ID)
                     .setContentTitle(context.resources.getQuantityString(R.plurals.notify_locked, count, count))
                     .setContentText(context.getString(R.string.notify_locked_text))
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -170,13 +170,16 @@ class SystemNotifications
         private fun notifyReply(reply: Activity) {
             notify(
                 reply.id.hashCode(),
-                builder(CHANNEL_MENTIONS)
-                    .setContentTitle(
-                        context.getString(
-                            R.string.notify_replied,
-                            reply.actorName ?: shortKey(reply.actor.npub)
-                        )
-                    ).setContentText(reply.content)
+                builder(
+                    CHANNEL_MENTIONS,
+                    reply.noteId?.let { LaunchTarget.Note(it, null) } ?: LaunchTarget.Notifications,
+                    reply.id.hashCode()
+                ).setContentTitle(
+                    context.getString(
+                        R.string.notify_replied,
+                        reply.actorName ?: shortKey(reply.actor.npub)
+                    )
+                ).setContentText(reply.content)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(reply.content))
                     .setCategory(NotificationCompat.CATEGORY_SOCIAL)
                     .build(),
@@ -206,7 +209,7 @@ class SystemNotifications
                 )
             notify(
                 ACTIVITY_ID,
-                builder(CHANNEL_ACTIVITY)
+                builder(CHANNEL_ACTIVITY, LaunchTarget.Notifications, ACTIVITY_ID)
                     .setContentTitle(context.getString(R.string.notify_activity, parts.joinToString(", ")))
                     .setContentText(
                         items
@@ -219,23 +222,24 @@ class SystemNotifications
             )
         }
 
-        private fun builder(channel: String): NotificationCompat.Builder =
+        private fun builder(
+            channel: String,
+            target: LaunchTarget,
+            requestCode: Int,
+        ): NotificationCompat.Builder =
             NotificationCompat
                 .Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setAutoCancel(true)
-                .setContentIntent(openApp())
-
-        private fun openApp(): PendingIntent =
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(
-                    context,
-                    MainActivity::class.java
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
+                .setContentIntent(
+                    // One request code per target, so each notification keeps its own destination.
+                    PendingIntent.getActivity(
+                        context,
+                        requestCode,
+                        LaunchTarget.intent(context, target),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
 
         private fun notify(
             id: Int,
