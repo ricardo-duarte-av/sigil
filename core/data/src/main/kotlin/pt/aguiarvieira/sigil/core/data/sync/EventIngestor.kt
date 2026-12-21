@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
 import pt.aguiarvieira.sigil.core.database.ReactionEntity
+import pt.aguiarvieira.sigil.core.nostr.MachinePayload
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +32,8 @@ class EventIngestor
                 }
 
                 KIND_NOTE -> {
-                    dao.insertNotes(listOf(note(event, repostedId = null)))
+                    // Bots posting JSON or encrypted blobs as notes: nobody reads them, so they aren't kept.
+                    if (!MachinePayload.matches(event.content)) dao.insertNotes(listOf(note(event, repostedId = null)))
                 }
 
                 KIND_FOLLOWS -> {

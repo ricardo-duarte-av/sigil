@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.core.data
 
 import pt.aguiarvieira.sigil.core.database.NoteRow
 import pt.aguiarvieira.sigil.core.database.ProfileEntity
+import pt.aguiarvieira.sigil.core.nostr.MachinePayload
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 
@@ -47,6 +48,8 @@ data class Profile(
 )
 
 internal fun NoteRow.toNote(): Note? {
+    // Also hides machine payloads cached before they were filtered at ingest.
+    if (repostedId == null && MachinePayload.matches(content)) return null
     val author = PublicKey.parse(pubkey) ?: return null
     return Note(
         id = id,

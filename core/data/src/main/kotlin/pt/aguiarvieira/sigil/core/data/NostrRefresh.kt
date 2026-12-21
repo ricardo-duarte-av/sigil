@@ -141,7 +141,9 @@ class NostrRefresh
             const val AUTHORS_PER_FILTER = 250
             const val QUERY_CHUNK = 500
             const val HOME_LIMIT = 200
-            const val GLOBAL_LIMIT = 100
+
+            // Public relays' kind-1 stream is about half machine traffic (dropped at ingest).
+            const val GLOBAL_LIMIT = 300
             const val PROFILE_LIMIT = 100
             const val THREAD_LIMIT = 500
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
