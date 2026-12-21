@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -13,12 +15,15 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -35,6 +40,7 @@ import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
 import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
+import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
@@ -98,7 +104,9 @@ private fun Shell(
     current: TopLevel,
     account: PublicKey,
     routes: Routes,
+    shell: ShellViewModel = hiltViewModel(),
 ) {
+    val unread by shell.unreadNotifications.collectAsStateWithLifecycle()
     val openNote = routes.openNote
     val openProfile = routes.openProfile
     val back = routes.back
@@ -119,10 +127,18 @@ private fun Shell(
                         }
                     },
                     icon = {
-                        Icon(
-                            imageVector = if (selected) destination.selectedIcon else destination.icon,
-                            contentDescription = null,
-                        )
+                        BadgedBox(
+                            badge = {
+                                if (destination == TopLevel.Notifications && unread > 0) {
+                                    Badge { Text(if (unread > MAX_BADGE) "$MAX_BADGE+" else unread.toString()) }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = if (selected) destination.selectedIcon else destination.icon,
+                                contentDescription = null,
+                            )
+                        }
                     },
                     label = { Text(stringResource(destination.label)) },
                 )
@@ -166,7 +182,7 @@ private fun Shell(
                             },
                         )
                     }
-                    entry<NotificationsKey> { PlaceholderScreen(TopLevel.Notifications) }
+                    entry<NotificationsKey> { NotificationsRoute(onOpenNote = openNote, onOpenProfile = openProfile) }
                     entry<ProfileKey> {
                         ProfileRoute(
                             key = account,
@@ -223,6 +239,7 @@ private fun Shell(
 }
 
 private val SNACKBAR_LIFT = 88.dp
+private const val MAX_BADGE = 99
 
 private fun NavBackStack<NavKey>.pop() {
     if (size > 1) removeAt(lastIndex)

@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
         GiftWrapEntity::class,
         MessageEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {

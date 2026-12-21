@@ -68,14 +68,15 @@ data class RelayListEntity(
     val write: String,
 )
 
-/** A NIP-25 reaction (kind 7) to a note. */
-@Entity(tableName = "reactions", indices = [Index("noteId"), Index("pubkey", "noteId")])
+/** A NIP-25 reaction (kind 7) to a note; [noteAuthor] is the reacted note's author (its `p` tag). */
+@Entity(tableName = "reactions", indices = [Index("noteId"), Index("pubkey", "noteId"), Index("noteAuthor")])
 data class ReactionEntity(
     @PrimaryKey val id: String,
     val pubkey: String,
     val noteId: String,
     val content: String,
     val createdAt: Long,
+    val noteAuthor: String? = null,
 )
 
 /**
@@ -137,4 +138,20 @@ data class RoomRow(
     val sender: String,
     val content: String,
     val createdAt: Long,
+)
+
+/**
+ * Something that happened to the account: a reply or mention ([kind] 1), a repost (6, 16) or a
+ * reaction (7) by [actor]. [noteId] is the note it's about (the reply itself, for kind 1).
+ */
+data class NotificationRow(
+    val id: String,
+    val kind: Int,
+    val actor: String,
+    val createdAt: Long,
+    val noteId: String?,
+    val content: String,
+    val actorName: String?,
+    val actorPicture: String?,
+    val noteContent: String?,
 )

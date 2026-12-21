@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty">Nothing yet. Replies, mentions, likes and reposts of your notes show up here.</string>
+    <string name="notifications_replied">%1$s replied or mentioned you</string>
+    <string name="notifications_reacted">%1$s liked your note</string>
+    <plurals name="notifications_reacted_many">
+        <item quantity="one">%1$s and %2$d other liked your note</item>
+        <item quantity="other">%1$s and %2$d others liked your note</item>
+    </plurals>
+    <string name="notifications_reposted">%1$s reposted your note</string>
+    <plurals name="notifications_reposted_many">
+        <item quantity="one">%1$s and %2$d other reposted your note</item>
+        <item quantity="other">%1$s and %2$d others reposted your note</item>
+    </plurals>
+</resources>

@@ -113,7 +113,10 @@ class EventIngestor
         /** NIP-25: the reacted-to note is the last `e` tag. */
         private suspend fun ingestReaction(event: Event) {
             val noteId = Nip10.tagValues(event.tags, "e").lastOrNull()?.takeIf(::isHexKey) ?: return
-            dao.insertReaction(ReactionEntity(event.id, event.pubKey, noteId, event.content, event.createdAt))
+            val noteAuthor = Nip10.tagValues(event.tags, "p").lastOrNull()?.takeIf(::isHexKey)
+            dao.insertReaction(
+                ReactionEntity(event.id, event.pubKey, noteId, event.content, event.createdAt, noteAuthor)
+            )
         }
 
         private suspend fun ingestRelayList(event: Event) {

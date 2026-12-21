@@ -220,6 +220,59 @@ interface NostrDao {
     @Query("DELETE FROM gift_wraps")
     suspend fun clearGiftWraps()
 
+    /**
+     * The account's notifications, newest first: notes and reposts that tag it ([pTag] is the
+     * `["p","<hex>"` fragment of the stored tag JSON) and reactions to its notes. Its own are left out.
+     */
+    @Query(
+        """
+        SELECT x.*, COALESCE(NULLIF(p.displayName, ''), p.name) AS actorName, p.picture AS actorPicture,
+            t.content AS noteContent
+        FROM (
+            SELECT id, kind, pubkey AS actor, createdAt,
+                CASE WHEN kind = 1 THEN id ELSE repostedId END AS noteId, content
+            FROM notes
+            WHERE kind IN (1, 6, 16) AND pubkey != :me AND tags LIKE :pTag
+            UNION ALL
+            SELECT id, 7 AS kind, pubkey AS actor, createdAt, noteId, content
+            FROM reactions WHERE noteAuthor = :me AND pubkey != :me
+        ) x
+        LEFT JOIN profiles p ON p.pubkey = x.actor
+        LEFT JOIN notes t ON t.id = x.noteId
+        ORDER BY x.createdAt DESC
+        LIMIT :limit
+        """,
+    )
+    fun notifications(
+        me: String,
+        pTag: String,
+        limit: Int,
+    ): Flow<List<NotificationRow>>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT id FROM notes WHERE kind IN (1, 6, 16) AND pubkey != :me AND tags LIKE :pTag AND createdAt > :since
+            UNION ALL
+            SELECT id FROM reactions WHERE noteAuthor = :me AND pubkey != :me AND createdAt > :since
+        )
+        """,
+    )
+    fun notificationsSince(
+        me: String,
+        pTag: String,
+        since: Long,
+    ): Flow<Int>
+
+    @Query("SELECT id FROM notes WHERE id IN (:ids)")
+    suspend fun knownNotes(ids: List<String>): List<String>
+
+    @Query("SELECT noteId FROM reactions WHERE noteAuthor = :me ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun reactedNoteIds(
+        me: String,
+        limit: Int,
+    ): List<String>
+
     @Query("SELECT MAX(createdAt) FROM notes WHERE pubkey IN (:authors)")
     suspend fun newestBy(authors: List<String>): Long?
 }
