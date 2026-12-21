@@ -5,12 +5,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withTimeoutOrNull
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import pt.aguiarvieira.sigil.core.relay.RelayPool
+import pt.aguiarvieira.sigil.core.relay.RelayState
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,8 +28,8 @@ class NostrSync
     ) {
         /**
          * Fetches what [relays] have stored for [filters] into the cache, returning once every relay
-         * has sent EOSE (or refused), or after [timeoutMillis] — slow relays don't hold the UI hostage.
-         * Returns the number of events received.
+         * has sent EOSE, refused, or failed to connect, or after [timeoutMillis]. Slow or dead relays
+         * don't hold the UI hostage. Returns the number of events received.
          */
         suspend fun fetch(
             relays: Collection<RelayUrl>,
@@ -35,18 +39,23 @@ class NostrSync
             if (relays.isEmpty() || filters.isEmpty()) return 0
             var received = 0
             val pending = relays.toMutableSet()
+            // A relay whose connection fails (it's now waiting to retry) has nothing more to give this fetch.
+            val failed = relays.map { url -> pool.state(url).filter { it is RelayState.Waiting }.map { url } }.merge()
             withTimeoutOrNull(timeoutMillis) {
-                pool
-                    .subscribe(relays, filters)
-                    .takeWhile { message ->
-                        when (message) {
+                merge(pool.subscribe(relays, filters), failed)
+                    .takeWhile { signal ->
+                        when (signal) {
                             is RelayMessage.Received -> {
-                                ingestor.ingest(message.event)
+                                ingestor.ingest(signal.event)
                                 received++
                             }
 
-                            is RelayMessage.EndOfStored, is RelayMessage.Closed -> {
-                                pending.remove(message.relay)
+                            is RelayMessage -> {
+                                pending.remove(signal.relay)
+                            }
+
+                            is RelayUrl -> {
+                                pending.remove(signal)
                             }
                         }
                         pending.isNotEmpty()

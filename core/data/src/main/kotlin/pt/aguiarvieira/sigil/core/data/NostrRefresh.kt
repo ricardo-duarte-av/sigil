@@ -1,8 +1,10 @@
 package pt.aguiarvieira.sigil.core.data
 
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
@@ -32,17 +34,24 @@ class NostrRefresh
         private val router: OutboxRouter,
     ) {
         /** An account's profile, follow list and relay list, from the indexers. */
-        suspend fun syncAccount(account: PublicKey) {
-            sync.fetch(
-                DefaultRelays.indexers,
-                listOf(Filter(authors = listOf(account.hex), kinds = ACCOUNT_KINDS)),
-            )
-            // What this account reacted to and reposted, so those buttons show as done.
-            sync.fetch(
-                router.route(listOf(account.hex)).keys,
-                listOf(Filter(authors = listOf(account.hex), kinds = OWN_ACTION_KINDS, limit = OWN_ACTIONS_LIMIT)),
-            )
-        }
+        suspend fun syncAccount(account: PublicKey) =
+            coroutineScope {
+                launch {
+                    sync.fetch(
+                        DefaultRelays.indexers,
+                        listOf(Filter(authors = listOf(account.hex), kinds = ACCOUNT_KINDS)),
+                    )
+                }
+                // What this account reacted to and reposted, so those buttons show as done.
+                launch {
+                    sync.fetch(
+                        router.route(listOf(account.hex)).keys,
+                        listOf(
+                            Filter(authors = listOf(account.hex), kinds = OWN_ACTION_KINDS, limit = OWN_ACTIONS_LIMIT)
+                        ),
+                    )
+                }
+            }
 
         /** The newest notes of everyone [account] follows, each read from their own write relays. */
         suspend fun syncHome(account: PublicKey) {

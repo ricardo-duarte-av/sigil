@@ -36,6 +36,8 @@ data class HomeState(
     val refreshing: Boolean = false,
     /** True until the first refresh of this feed has finished, so empty means "nothing yet". */
     val loading: Boolean = true,
+    /** The account follows nobody (as far as the relays said): Following can only be empty. */
+    val followsNobody: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -67,13 +69,18 @@ class HomeViewModel
                     }
                 }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
+        private val followCount =
+            account.flatMapLatest { key -> if (key == null) flowOf(0) else repository.follows(key).map { it.size } }
+
         val state: StateFlow<HomeState> =
-            combine(feed, notes, status) { feed, notes, status ->
+            combine(feed, notes, status, followCount) { feed, notes, status, follows ->
+                val refreshed = feed in status.refreshed
                 HomeState(
                     feed = feed,
                     notes = notes,
                     refreshing = status.refreshing,
-                    loading = feed !in status.refreshed,
+                    loading = !refreshed,
+                    followsNobody = feed == Feed.Following && refreshed && follows == 0,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeState())
 

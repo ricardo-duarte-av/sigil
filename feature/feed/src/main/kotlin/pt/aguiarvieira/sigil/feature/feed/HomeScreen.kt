@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.feature.feed
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -139,7 +142,7 @@ fun HomeRoute(
                     FeedSwitcher(state.feed, viewModel::select, Modifier.padding(vertical = 4.dp))
                 }
                 if (state.notes.isEmpty()) {
-                    item(key = "empty") { EmptyFeed(state) }
+                    item(key = "empty") { EmptyFeed(state, onShowGlobal = { viewModel.select(Feed.Global) }) }
                 }
                 items(state.notes, key = { it.id }, contentType = { if (it.isRepost) "repost" else "note" }) { note ->
                     NoteCard(
@@ -219,10 +222,30 @@ private fun FeedSwitcher(
 @Composable
 private fun EmptyFeed(
     state: HomeState,
+    onShowGlobal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        if (state.loading) {
+        if (state.followsNobody) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    stringResource(R.string.feed_follows_nobody_title),
+                    style = MaterialTheme.typography.titleLargeEmphasized
+                )
+                Text(
+                    stringResource(R.string.feed_follows_nobody),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                FilledTonalButton(onClick = onShowGlobal, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.feed_explore_global))
+                }
+            }
+        } else if (state.loading) {
             LoadingIndicator(Modifier.size(64.dp))
         } else {
             val message =
