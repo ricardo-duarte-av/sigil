@@ -27,8 +27,8 @@ data class ThreadState(
 class ThreadViewModel
     @AssistedInject
     constructor(
-        @Assisted private val noteId: String,
-        @Assisted private val author: String?,
+        @Assisted("noteId") private val noteId: String,
+        @Assisted("author") private val author: String?,
         repository: NostrRepository,
         private val refresh: NostrRefresh,
     ) : ViewModel() {
@@ -52,8 +52,8 @@ class ThreadViewModel
         @AssistedFactory
         interface Factory {
             fun create(
-                noteId: String,
-                author: String?,
+                @Assisted("noteId") noteId: String,
+                @Assisted("author") author: String?,
             ): ThreadViewModel
         }
 
