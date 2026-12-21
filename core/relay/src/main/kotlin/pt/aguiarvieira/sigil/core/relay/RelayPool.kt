@@ -35,7 +35,11 @@ class RelayPool(
     private val connections = ConcurrentHashMap<RelayUrl, RelayConnection>()
     private val nextSubId = AtomicLong()
 
-    fun connection(url: RelayUrl): RelayConnection = connections.getOrPut(url) { RelayConnection(url, client, scope) }
+    /** Signs NIP-42 AUTH for relays that require it; set by the app for the signed-in account. */
+    @Volatile var authenticator: Authenticator? = null
+
+    fun connection(url: RelayUrl): RelayConnection =
+        connections.getOrPut(url) { RelayConnection(url, client, scope, authenticator = { authenticator }) }
 
     fun state(url: RelayUrl): StateFlow<RelayState> = connection(url).state
 

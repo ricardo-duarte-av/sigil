@@ -13,6 +13,7 @@ import com.vitorpamplona.quartz.nip01Core.relay.commands.toRelay.Command
 import com.vitorpamplona.quartz.nip01Core.relay.commands.toRelay.EventCmd
 import com.vitorpamplona.quartz.nip01Core.relay.commands.toRelay.ReqCmd
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -40,19 +41,27 @@ import kotlin.random.Random
  * Frames are decoded on OkHttp's reader thread with Quartz's NIP-01 decoder and routed by
  * subscription id (events, `EOSE`, `CLOSED`) or event id (`OK`). Signature checks happen later,
  * in [RelayPool], off this thread.
+ *
+ * NIP-42: the relay's challenge is kept, but answered only when the relay says a request needs it
+ * (`auth-required:` on `CLOSED` or `OK`). Relays that don't ask never learn who is reading. After
+ * a successful AUTH the refused subscription is sent again, and a refused publish is retried once.
  */
 class RelayConnection(
     val url: RelayUrl,
     private val client: OkHttpClient,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val authenticator: () -> Authenticator? = { null },
 ) {
     private val _state = MutableStateFlow<RelayState>(RelayState.Idle)
     val state: StateFlow<RelayState> = _state.asStateFlow()
 
-    /** The latest NIP-42 challenge; answered once signing exists (M2). */
+    /** The current connection's NIP-42 challenge. */
     @Volatile var authChallenge: String? = null
         private set
+
+    /** This connection's AUTH attempt: true once the relay accepted it. Reset on reconnect. */
+    @Volatile private var auth: CompletableDeferred<Boolean>? = null
 
     private class Sub(
         val filters: List<Filter>,
@@ -105,12 +114,21 @@ class RelayConnection(
         val answer = CompletableDeferred<OkMessage>()
         pendingOks[event.id] = answer
         try {
-            val result =
+            var result =
                 withTimeoutOrNull(timeoutMillis) {
                     // Wait for a socket, then send; a reconnect in between re-sends nothing, so retry once.
                     sendWhenConnected(EventCmd(event))
                     answer.await()
                 }
+            if (result != null && result.needsAuth() && authenticate()) {
+                val retry = CompletableDeferred<OkMessage>()
+                pendingOks[event.id] = retry
+                result =
+                    withTimeoutOrNull(timeoutMillis) {
+                        sendWhenConnected(EventCmd(event))
+                        retry.await()
+                    } ?: result
+            }
             return when {
                 result == null -> PublishResult.NoAnswer(url)
                 result.success -> PublishResult.Accepted(url, result.message)
@@ -122,12 +140,68 @@ class RelayConnection(
         }
     }
 
-    private suspend fun sendWhenConnected(command: Command) {
+    private suspend fun sendWhenConnected(command: Command) = sendWhenConnected(command.toJson())
+
+    private suspend fun sendWhenConnected(frame: String) {
         ensureConnecting()
         while (true) {
             val open = synchronized(lock) { socket.takeIf { _state.value == RelayState.Connected } }
-            if (open != null && open.send(command.toJson())) return
+            if (open != null && open.send(frame)) return
             delay(SEND_POLL_MS)
+        }
+    }
+
+    /**
+     * Authenticates this connection (once; later callers share the attempt). False when there is
+     * no challenge, nobody to sign, or the relay refused.
+     */
+    private suspend fun authenticate(): Boolean {
+        val attempt =
+            synchronized(lock) {
+                auth ?: CompletableDeferred<Boolean>().also {
+                    auth = it
+                    scope.launch { it.complete(runAuth()) }
+                }
+            }
+        return withTimeoutOrNull(AUTH_TIMEOUT_MS) { attempt.await() } ?: false
+    }
+
+    @Suppress("TooGenericExceptionCaught") // A signer can fail in any way; all mean "not authenticated".
+    private suspend fun runAuth(): Boolean {
+        val challenge = authChallenge ?: return false
+        val signer = authenticator() ?: return false
+        val event =
+            try {
+                signer.authEvent(url, challenge)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return false
+        val answer = CompletableDeferred<OkMessage>()
+        pendingOks[event.id] = answer
+        return try {
+            withTimeoutOrNull(AUTH_TIMEOUT_MS) {
+                sendWhenConnected("[\"AUTH\",${event.toJson()}]")
+                answer.await().success
+            } ?: false
+        } finally {
+            pendingOks.remove(event.id)
+        }
+    }
+
+    /** A subscription the relay closed for want of AUTH: authenticate, then ask again. */
+    private fun retryAfterAuth(
+        subId: String,
+        reason: String,
+    ) {
+        scope.launch {
+            val sub = subs[subId] ?: return@launch
+            if (authenticate()) {
+                sendWhenConnected(ReqCmd(subId, sub.filters))
+            } else {
+                subs.remove(subId)?.sink?.trySend(Incoming.Closed(reason))
+            }
         }
     }
 
@@ -195,7 +269,13 @@ class RelayConnection(
             }
 
             is ClosedMessage -> {
-                subs.remove(message.subId)?.sink?.trySend(Incoming.Closed(message.message))
+                // Once an AUTH attempt has finished, a refusal is final: no retry loops.
+                val authSettled = auth?.isCompleted == true
+                if (message.message.startsWith(AUTH_REQUIRED) && !authSettled && authenticator() != null) {
+                    retryAfterAuth(message.subId, message.message)
+                } else {
+                    subs.remove(message.subId)?.sink?.trySend(Incoming.Closed(message.message))
+                }
             }
 
             is OkMessage -> {
@@ -221,6 +301,9 @@ class RelayConnection(
                 synchronized(lock) {
                     if (socket !== webSocket) return
                     attempt = 0
+                    // A new connection gets a new challenge and must authenticate again.
+                    authChallenge = null
+                    auth = null
                     _state.value = RelayState.Connected
                     subs.entries.map { (id, sub) -> ReqCmd(id, sub.filters) }
                 }
@@ -260,5 +343,11 @@ class RelayConnection(
         private const val MAX_BACKOFF_SHIFT = 6
         private const val SEND_POLL_MS = 50L
         const val PUBLISH_TIMEOUT_MS = 10_000L
+
+        /** Long enough for the user to approve in a signer app. */
+        private const val AUTH_TIMEOUT_MS = 60_000L
+        private const val AUTH_REQUIRED = "auth-required:"
+
+        private fun OkMessage.needsAuth() = !success && message.startsWith(AUTH_REQUIRED)
     }
 }

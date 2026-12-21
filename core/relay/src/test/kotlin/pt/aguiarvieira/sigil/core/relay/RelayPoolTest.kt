@@ -124,6 +124,54 @@ class RelayPoolTest {
         )
     }
 
+    private val authenticator =
+        Authenticator { relay, challenge ->
+            signer.sign<Event>(
+                1_700_000_000,
+                22242,
+                arrayOf(arrayOf("relay", relay.value), arrayOf("challenge", challenge)),
+                "",
+            )
+        }
+
+    @Test
+    fun `authenticates when a relay requires it, then subscribes again`() {
+        relayA.requireAuth = true
+        relayA.stored += note("members only")
+        relayA.enqueueConnection()
+        pool.authenticator = authenticator
+
+        val received = storedFrom(relayA).filterIsInstance<RelayMessage.Received>()
+
+        assertEquals(listOf("members only"), received.map { it.event.content })
+        assertEquals(1, relayA.authEvents.size)
+    }
+
+    @Test
+    fun `without a signer an auth-required subscription is closed`() {
+        relayA.requireAuth = true
+        relayA.stored += note("members only")
+        relayA.enqueueConnection()
+
+        val first = runBlocking { withTimeout(TIMEOUT) { pool.subscribe(listOf(relayA.url), listOf(notes)).first() } }
+
+        assertTrue(first is RelayMessage.Closed)
+        assertTrue(relayA.authEvents.isEmpty())
+    }
+
+    @Test
+    fun `a publish refused for auth is retried after authenticating`() {
+        relayA.requireAuth = true
+        relayA.enqueueConnection()
+        pool.authenticator = authenticator
+        val event = note("hello members")
+
+        val results = runBlocking { withTimeout(TIMEOUT) { pool.publish(listOf(relayA.url), event) } }
+
+        assertTrue(results.single() is PublishResult.Accepted)
+        assertEquals(listOf(event.id), relayA.stored.map { it.id })
+    }
+
     @Test
     fun `publish reports each relay's answer`() {
         relayA.enqueueConnection()
