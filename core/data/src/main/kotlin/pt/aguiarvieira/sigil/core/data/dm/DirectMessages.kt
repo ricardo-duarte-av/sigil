@@ -106,12 +106,13 @@ class DirectMessages
             dao.dmRelayList(account.key.hex).map { list -> list?.relays?.lines()?.mapNotNull(RelayUrl::parse) }
 
         /**
-         * Fetches new gift wraps for [account] and, if [open], opens what it can. Background work
-         * passes false for signer apps, which need the app on screen to ask the user.
+         * Fetches new gift wraps for [account] and opens what it can. Background work passes
+         * [silent]: a signer app then only opens what the user told it to remember, and the rest
+         * waits for Sigil to be on screen.
          */
         suspend fun sync(
             account: Account,
-            open: Boolean = true,
+            silent: Boolean = false,
         ) {
             val me = account.key.hex
             // Wraps are backdated up to two days (NIP-59), so look back that far past the newest one.
@@ -120,15 +121,18 @@ class DirectMessages
                 inboxRelays(me),
                 listOf(Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)),
             )
-            if (open) open(account)
+            open(account, silent)
         }
 
         /**
          * Opens pending gift wraps. Stops at the first one the signer won't open right now (not
          * approved, timed out), so a signer app isn't asked again and again; those stay pending.
          */
-        suspend fun open(account: Account) {
-            val signer = signers.signerFor(account) ?: return
+        suspend fun open(
+            account: Account,
+            silent: Boolean = false,
+        ) {
+            val signer = (if (silent) signers.silentSignerFor(account) else signers.signerFor(account)) ?: return
             opening.withLock {
                 for (wrap in dao.pendingGiftWraps(OPEN_BATCH)) {
                     val event = Event.fromJsonOrNull(wrap.json)

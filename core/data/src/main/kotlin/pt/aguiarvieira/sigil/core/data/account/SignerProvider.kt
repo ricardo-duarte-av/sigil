@@ -65,6 +65,19 @@ class SignerProvider
             relays: List<RelayUrl>,
         ): BunkerSigner = BunkerSigner(userKey, remote, relays, localKey, pool.get()) { _authUrls.tryEmit(it) }
 
+        /**
+         * A signer that never shows UI, for background work. A signer app here only answers what
+         * the user told it to remember (its content provider); anything else fails with
+         * [com.vitorpamplona.quartz.nip01Core.signers.SignerExceptions.RunningOnBackgroundWithoutAutomaticPermissionException]
+         * instead of launching the app from the background. It's a fresh instance because the
+         * shared one may have the activity's launcher registered.
+         */
+        fun silentSignerFor(account: Account): NostrSigner? =
+            when (val signer = account.signer) {
+                is Signer.External -> NostrSignerExternal(account.key.hex, signer.packageName, context.contentResolver)
+                else -> signerFor(account)
+            }
+
         /** The activity bridge for [account]'s signer app, or null when it has none. */
         fun launcherFor(account: Account): NostrSignerExternal? = external(account)
 

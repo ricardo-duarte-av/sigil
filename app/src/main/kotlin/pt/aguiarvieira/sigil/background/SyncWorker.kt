@@ -16,7 +16,6 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
-import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
 import pt.aguiarvieira.sigil.core.data.background.BackgroundStatus
 import pt.aguiarvieira.sigil.core.data.background.QuietReason
@@ -26,8 +25,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Every ~15 minutes on a network: fetches private messages and notifications, then posts what's
- * new. Messages for a signer app are only fetched (it needs Sigil on screen to ask the user to
- * decrypt); a built-in key or a bunker opens them here.
+ * new. A built-in key or a bunker opens messages here; a signer app opens those it was told to
+ * remember, and the rest stay sealed until Sigil is on screen to ask.
  */
 @HiltWorker
 class SyncWorker
@@ -49,7 +48,7 @@ class SyncWorker
                 return Result.success()
             }
             val errors = mutableListOf<String>()
-            attempt("messages", errors) { dms.sync(account, open = account.signer !is Signer.External) }
+            attempt("messages", errors) { dms.sync(account, silent = true) }
             attempt("notifications", errors) { notifications.sync(account.key) }
             var run = BackgroundRun(now, 0, 0, null)
             attempt("posting", errors) { run = system.post(account) }

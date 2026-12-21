@@ -162,6 +162,7 @@ class SystemNotifications
                 builder(CHANNEL_MESSAGES, LaunchTarget.Messages, LOCKED_ID)
                     .setContentTitle(context.resources.getQuantityString(R.plurals.notify_locked, count, count))
                     .setContentText(context.getString(R.string.notify_locked_text))
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.notify_locked_text)))
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     .build(),
             )

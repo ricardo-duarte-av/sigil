@@ -16,7 +16,7 @@
         <item quantity="one">%1$d new private message</item>
         <item quantity="other">%1$d new private messages</item>
     </plurals>
-    <string name="notify_locked_text">Open Sigil so your signer can decrypt it</string>
+    <string name="notify_locked_text">Open Sigil to decrypt. To read messages right here, let your signer always allow Sigil to decrypt.</string>
     <string name="notify_replied">%1$s replied or mentioned you</string>
     <string name="notify_activity">New on your notes: %1$s</string>
     <plurals name="notify_likes">
