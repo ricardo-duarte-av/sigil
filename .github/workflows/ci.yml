@@ -52,7 +52,7 @@ jobs:
           restore-keys: robolectric-
 
       - name: Static analysis (ktlint, detekt, Android lint, warning-free compile)
-        run: ./gradlew spotlessCheck detekt lintDebug compileDebugKotlin $GRADLE_ARGS
+        run: ./gradlew spotlessCheck detekt lintDebug compileDebugKotlin --continue $GRADLE_ARGS
 
       # JVM only (Robolectric + Roborazzi): no emulator. Goldens are committed under src/test/screenshots.
       - name: Unit and screenshot tests

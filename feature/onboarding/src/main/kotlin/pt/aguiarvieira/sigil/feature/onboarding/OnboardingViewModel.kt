@@ -1,5 +1,7 @@
 package pt.aguiarvieira.sigil.feature.onboarding
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,7 +17,6 @@ import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 
 data class OnboardingState(
-    val npubInput: String = "",
     val npubError: Boolean = false,
     val signerFailed: Boolean = false,
 )
@@ -29,10 +30,17 @@ class OnboardingViewModel
         private val _state = MutableStateFlow(OnboardingState())
         val state: StateFlow<OnboardingState> = _state.asStateFlow()
 
-        fun onNpubChange(value: String) = _state.update { it.copy(npubInput = value, npubError = false) }
+        /** The npub field; editing it clears the error. */
+        val npub = TextFieldState()
+
+        init {
+            viewModelScope.launch {
+                snapshotFlow { npub.text.toString() }.collect { _state.update { it.copy(npubError = false) } }
+            }
+        }
 
         fun signInReadOnly() {
-            val key = PublicKey.parse(_state.value.npubInput)
+            val key = PublicKey.parse(npub.text.toString())
             if (key == null) {
                 _state.update { it.copy(npubError = true) }
                 return

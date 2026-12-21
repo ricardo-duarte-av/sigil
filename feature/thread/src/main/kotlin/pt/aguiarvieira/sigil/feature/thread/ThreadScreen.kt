@@ -77,7 +77,7 @@ fun ThreadRoute(
             items(state.notes, key = { it.id }) { note ->
                 NoteCard(
                     note = note,
-                    onOpenNote = { id, author -> if (id != state.focusId) onOpenNote(id, author) },
+                    onOpenNote = { id, by -> if (id != state.focusId) onOpenNote(id, by) },
                     onOpenProfile = onOpenProfile,
                     emphasized = note.id == state.focusId,
                     modifier = Modifier.animateItem(),

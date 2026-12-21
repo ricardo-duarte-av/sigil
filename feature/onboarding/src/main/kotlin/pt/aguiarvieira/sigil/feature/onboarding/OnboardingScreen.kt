@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Key
@@ -124,8 +124,7 @@ fun OnboardingRoute(
         AnimatedVisibility(visible = showNpub) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
-                    value = state.npubInput,
-                    onValueChange = viewModel::onNpubChange,
+                    state = viewModel.npub,
                     label = { Text(stringResource(R.string.onboarding_npub_label)) },
                     isError = state.npubError,
                     supportingText =
@@ -134,14 +133,14 @@ fun OnboardingRoute(
                         } else {
                             null
                         },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { viewModel.signInReadOnly() }),
+                    onKeyboardAction = { viewModel.signInReadOnly() },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
                     onClick = viewModel::signInReadOnly,
-                    enabled = state.npubInput.isNotBlank(),
+                    enabled = viewModel.npub.text.isNotBlank(),
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
