@@ -8,7 +8,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The signer for an account: a NIP-55 signer app for [Signer.External], none for read-only.
+ * The signer for an account: a NIP-55 signer app for [Signer.External], the Keystore-encrypted
+ * built-in key for [Signer.Local], none for read-only.
  *
  * Quartz's [NostrSignerExternal] first asks the signer app in the background (its content
  * provider, for permissions granted with "remember"), then falls back to an intent the user
@@ -19,11 +20,16 @@ class SignerProvider
     @Inject
     constructor(
         @param:ApplicationContext private val context: Context,
+        private val localKey: LocalKeyStore,
     ) {
         private var cached: Pair<Account, NostrSignerExternal>? = null
 
-        @Synchronized
-        fun signerFor(account: Account): NostrSigner? = external(account)
+        fun signerFor(account: Account): NostrSigner? =
+            when (account.signer) {
+                Signer.ReadOnly -> null
+                Signer.Local -> if (localKey.exists()) KeystoreSigner(account.key.hex, localKey) else null
+                is Signer.External -> external(account)
+            }
 
         /** The activity bridge for [account]'s signer app, or null when it has none. */
         fun launcherFor(account: Account): NostrSignerExternal? = external(account)

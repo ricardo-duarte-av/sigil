@@ -23,3 +23,6 @@ import kotlinx.serialization.Serializable
     val quote: String? = null,
     val quoteAuthor: String? = null,
 ) : NavKey
+
+/** The built-in key's backup and removal. */
+@Serializable data object KeyBackupKey : NavKey

@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
-import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.account.canSign
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
@@ -116,7 +116,7 @@ class RelaysViewModel
                     rows = rows,
                     loaded = true,
                     edited = draft != null,
-                    canWrite = account?.signer is Signer.External,
+                    canWrite = account?.canSign == true,
                     saving = flags.saving,
                     addError = flags.addError,
                     suggestions = SUGGESTED.filterNot { it in listed },

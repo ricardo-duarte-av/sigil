@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,17 +20,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +60,7 @@ import androidx.graphics.shapes.Morph
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import pt.aguiarvieira.sigil.core.data.account.ImportError
 import pt.aguiarvieira.sigil.core.designsystem.component.MorphShape
 
 /** First run: sign in with a NIP-55 signer app, or browse read-only with a public key. */
@@ -69,7 +78,6 @@ fun OnboardingRoute(
             val parsed = if (result.resultCode == Activity.RESULT_OK) Nip55.parseResult(result.data) else null
             viewModel.onSignerResult(parsed?.first, parsed?.second)
         }
-    var showNpub by rememberSaveable { mutableStateOf(!signerInstalled) }
 
     Column(
         modifier =
@@ -111,43 +119,148 @@ fun OnboardingRoute(
         }
         if (state.signerFailed) Hint(stringResource(R.string.onboarding_signer_failed), error = true)
 
-        if (!showNpub) {
-            OutlinedButton(
-                onClick = { showNpub = true },
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.Visibility, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                Text(stringResource(R.string.onboarding_read_only), Modifier.padding(start = 8.dp))
-            }
+        Choice(
+            icon = Icons.Outlined.AddCircle,
+            label = stringResource(R.string.onboarding_create),
+            open = state.mode == OnboardingMode.Create,
+            onClick = { viewModel.open(OnboardingMode.Create) },
+            primary = !signerInstalled,
+        ) {
+            Hint(stringResource(R.string.onboarding_local_warning))
+            Field(viewModel.name, stringResource(R.string.onboarding_name_label), onGo = viewModel::createAccount)
+            Continue(
+                enabled = !state.busy && viewModel.name.text.isNotBlank(),
+                busy = state.busy,
+                onClick = viewModel::createAccount,
+            )
         }
-        AnimatedVisibility(visible = showNpub) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    state = viewModel.npub,
-                    label = { Text(stringResource(R.string.onboarding_npub_label)) },
-                    isError = state.npubError,
-                    supportingText =
-                        if (state.npubError) {
-                            { Text(stringResource(R.string.onboarding_npub_error)) }
-                        } else {
-                            null
-                        },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    onKeyboardAction = { viewModel.signInReadOnly() },
-                    modifier = Modifier.fillMaxWidth(),
+        Choice(
+            icon = Icons.Outlined.Key,
+            label = stringResource(R.string.onboarding_import),
+            open = state.mode == OnboardingMode.Import,
+            onClick = { viewModel.open(OnboardingMode.Import) },
+        ) {
+            Hint(stringResource(R.string.onboarding_local_warning))
+            Field(
+                viewModel.secret,
+                stringResource(R.string.onboarding_secret_label),
+                secret = true,
+                error = state.importError?.let { importErrorText(it) },
+                onGo = viewModel::importKey,
+            )
+            if (viewModel.secretIsEncrypted) {
+                Field(
+                    viewModel.password,
+                    stringResource(R.string.onboarding_password_label),
+                    secret = true,
+                    onGo = viewModel::importKey,
                 )
-                Button(
-                    onClick = viewModel::signInReadOnly,
-                    enabled = viewModel.npub.text.isNotBlank(),
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.onboarding_continue))
-                }
             }
+            Continue(
+                enabled = !state.busy && viewModel.secret.text.isNotBlank(),
+                busy = state.busy,
+                onClick = viewModel::importKey,
+            )
         }
+        Choice(
+            icon = Icons.Outlined.Visibility,
+            label = stringResource(R.string.onboarding_read_only),
+            open = state.mode == OnboardingMode.ReadOnly,
+            onClick = { viewModel.open(OnboardingMode.ReadOnly) },
+        ) {
+            Field(
+                viewModel.npub,
+                stringResource(R.string.onboarding_npub_label),
+                error = if (state.npubError) stringResource(R.string.onboarding_npub_error) else null,
+                onGo = viewModel::signInReadOnly,
+            )
+            Continue(enabled = viewModel.npub.text.isNotBlank(), busy = false, onClick = viewModel::signInReadOnly)
+        }
+    }
+}
+
+@Composable
+private fun importErrorText(error: ImportError): String =
+    stringResource(
+        when (error) {
+            ImportError.NotAKey -> R.string.onboarding_import_not_a_key
+            ImportError.NeedsPassword -> R.string.onboarding_import_needs_password
+            ImportError.WrongPassword -> R.string.onboarding_import_wrong_password
+        },
+    )
+
+/** A secondary way in: a button that unfolds its form below it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Choice(
+    icon: ImageVector,
+    label: String,
+    open: Boolean,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val inner: @Composable RowScope.() -> Unit = {
+            Icon(icon, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Text(label, Modifier.padding(start = 8.dp))
+        }
+        val shapes = ButtonDefaults.shapes()
+        if (primary) {
+            FilledTonalButton(onClick = onClick, shapes = shapes, modifier = Modifier.fillMaxWidth(), content = inner)
+        } else {
+            OutlinedButton(onClick = onClick, shapes = shapes, modifier = Modifier.fillMaxWidth(), content = inner)
+        }
+        AnimatedVisibility(visible = open) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    state: TextFieldState,
+    label: String,
+    onGo: () -> Unit,
+    secret: Boolean = false,
+    error: String? = null,
+) {
+    val modifier = Modifier.fillMaxWidth()
+    val supporting: (@Composable () -> Unit)? = error?.let { { Text(it) } }
+    val keyboard = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false)
+    if (secret) {
+        OutlinedSecureTextField(
+            state = state,
+            label = { Text(label) },
+            isError = error != null,
+            supportingText = supporting,
+            keyboardOptions = keyboard,
+            onKeyboardAction = { onGo() },
+            modifier = modifier,
+        )
+    } else {
+        OutlinedTextField(
+            state = state,
+            label = { Text(label) },
+            isError = error != null,
+            supportingText = supporting,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = keyboard,
+            onKeyboardAction = { onGo() },
+            modifier = modifier,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Continue(
+    enabled: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    Button(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+        if (busy) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.onboarding_continue))
     }
 }
 

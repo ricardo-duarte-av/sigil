@@ -17,7 +17,7 @@ private val Context.accountStore by preferencesDataStore(name = "account")
 
 /**
  * The signed-in account. Holds only public information (the pubkey and which signer app to
- * ask): private keys never reach this store.
+ * ask): private keys never reach this store. A built-in key lives in [LocalKeyStore].
  */
 @Singleton
 class AccountStore
@@ -43,6 +43,11 @@ class AccountStore
                         prefs[SIGNER] = EXTERNAL
                         prefs[SIGNER_PACKAGE] = signer.packageName
                     }
+
+                    Signer.Local -> {
+                        prefs[SIGNER] = LOCAL
+                        prefs.remove(SIGNER_PACKAGE)
+                    }
                 }
             }
         }
@@ -56,6 +61,7 @@ class AccountStore
             val signer =
                 when (prefs[SIGNER]) {
                     EXTERNAL -> prefs[SIGNER_PACKAGE]?.let(Signer::External) ?: Signer.ReadOnly
+                    LOCAL -> Signer.Local
                     else -> Signer.ReadOnly
                 }
             return Account(key, signer)
@@ -67,5 +73,6 @@ class AccountStore
             val SIGNER_PACKAGE = stringPreferencesKey("signer_package")
             const val READ_ONLY = "read_only"
             const val EXTERNAL = "external"
+            const val LOCAL = "local"
         }
     }

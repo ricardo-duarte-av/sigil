@@ -10,4 +10,13 @@
     <string name="onboarding_npub_error">That isn\'t a public key. Private keys (nsec) are never accepted here.</string>
     <string name="onboarding_continue">Continue</string>
     <string name="onboarding_signer_failed">The signer app didn\'t return a key.</string>
+    <string name="onboarding_create">Create a new account</string>
+    <string name="onboarding_import">Use an existing key</string>
+    <string name="onboarding_local_warning">The key will be kept on this phone, encrypted by Android. A signer app such as Amber keeps it safer, and you can move it there later.</string>
+    <string name="onboarding_name_label">Your name</string>
+    <string name="onboarding_secret_label">nsec, ncryptsec or hex private key</string>
+    <string name="onboarding_password_label">ncryptsec password</string>
+    <string name="onboarding_import_not_a_key">That isn\'t a private key.</string>
+    <string name="onboarding_import_needs_password">This key is encrypted: enter its password.</string>
+    <string name="onboarding_import_wrong_password">Wrong password, or a damaged ncryptsec.</string>
 </resources>

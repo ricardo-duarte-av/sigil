@@ -3,12 +3,15 @@ package pt.aguiarvieira.sigil.core.data.write
 import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
 import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REACTION
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_RELAY_LIST
@@ -79,6 +82,16 @@ class NostrActions
                     }
                 }
             return sign(KIND_RELAY_LIST, tags, "", relays.filter { it.write }.map { it.url })
+        }
+
+        /** A first kind-0 profile for a new account: just its name. */
+        suspend fun publishNewProfile(name: String): PublishOutcome {
+            val content =
+                buildJsonObject {
+                    put("name", name)
+                    put("display_name", name)
+                }.toString()
+            return sign(KIND_METADATA, emptyList(), content)
         }
 
         suspend fun follow(key: PublicKey) = editFollows { tags -> tags + listOf(listOf("p", key.hex)) }

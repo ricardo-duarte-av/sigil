@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
-import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.account.canSign
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
 import pt.aguiarvieira.sigil.core.ui.NoteInteractionsViewModel
@@ -69,7 +69,7 @@ class ComposeViewModel
                 accounts.account,
                 sending,
             ) { parent, account, sending ->
-                ComposeState(parent, canWrite = account?.signer is Signer.External, sending = sending)
+                ComposeState(parent, canWrite = account?.canSign == true, sending = sending)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ComposeState())
 
         fun post() {

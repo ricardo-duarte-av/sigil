@@ -38,6 +38,8 @@ data class ProfileState(
     val isOwn: Boolean = false,
     val readOnly: Boolean = false,
     val loading: Boolean = true,
+    /** This is the signed-in account and its key is the built-in one. */
+    val localKey: Boolean = false,
     /** Whether the signed-in account follows this one. */
     val followed: Boolean = false,
     /** A follow or unfollow is being signed and sent. */
@@ -86,6 +88,7 @@ class ProfileViewModel
                 base.copy(
                     isOwn = account?.key == key,
                     readOnly = account?.key == key && account.signer == Signer.ReadOnly,
+                    localKey = account?.key == key && account.signer == Signer.Local,
                     loading = loading,
                     followed = followed,
                     followBusy = busy,

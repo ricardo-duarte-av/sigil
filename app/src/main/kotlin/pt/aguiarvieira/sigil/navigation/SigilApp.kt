@@ -32,6 +32,7 @@ import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
+import pt.aguiarvieira.sigil.feature.profile.KeyRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
@@ -156,6 +157,7 @@ private fun Shell(
                             onOpenProfile = openProfile,
                             onReply = reply,
                             onQuote = quote,
+                            onOpenKey = { backStack.add(KeyBackupKey) },
                         )
                     }
                     entry<NoteKey> { key ->
@@ -178,10 +180,12 @@ private fun Shell(
                                 onOpenProfile = openProfile,
                                 onReply = reply,
                                 onQuote = quote,
+                                onOpenKey = { backStack.add(KeyBackupKey) },
                             )
                         }
                     }
                     entry<RelaysKey> { RelaysRoute(onBack = back) }
+                    entry<KeyBackupKey> { KeyRoute(onBack = back) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(
                             replyTo = key.replyTo,

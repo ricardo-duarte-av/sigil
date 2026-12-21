@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -79,6 +80,7 @@ fun ProfileRoute(
     onOpenProfile: (PublicKey) -> Unit,
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
+    onOpenKey: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -107,8 +109,14 @@ fun ProfileRoute(
                     }
                 },
                 actions = {
+                    if (state.localKey) {
+                        FilledTonalIconButton(onClick = onOpenKey) {
+                            Icon(Icons.Outlined.Key, stringResource(R.string.key_button))
+                        }
+                    }
                     if (state.isOwn) {
-                        FilledTonalIconButton(onClick = viewModel::signOut) {
+                        // Signing out deletes a built-in key, so for one it goes through the key screen's warnings.
+                        FilledTonalIconButton(onClick = if (state.localKey) onOpenKey else viewModel::signOut) {
                             Icon(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.sign_out))
                         }
                     }

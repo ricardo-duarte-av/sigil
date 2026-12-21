@@ -8,17 +8,30 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.account.ImportError
+import pt.aguiarvieira.sigil.core.data.account.ImportException
+import pt.aguiarvieira.sigil.core.data.account.LocalAccounts
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.write.NostrActions
+import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 
+/** Which of the secondary ways in is open below the signer-app button. */
+enum class OnboardingMode { None, Create, Import, ReadOnly }
+
 data class OnboardingState(
+    val mode: OnboardingMode = OnboardingMode.None,
     val npubError: Boolean = false,
     val signerFailed: Boolean = false,
+    val importError: ImportError? = null,
+    val busy: Boolean = false,
 )
 
 @HiltViewModel
@@ -26,18 +39,37 @@ class OnboardingViewModel
     @Inject
     constructor(
         private val accounts: AccountStore,
+        private val localAccounts: LocalAccounts,
+        private val actions: NostrActions,
     ) : ViewModel() {
         private val _state = MutableStateFlow(OnboardingState())
         val state: StateFlow<OnboardingState> = _state.asStateFlow()
 
-        /** The npub field; editing it clears the error. */
+        /** The read-only npub field. */
         val npub = TextFieldState()
+
+        /** A new account's name. */
+        val name = TextFieldState()
+
+        /** An nsec, hex key or ncryptsec to import, and the ncryptsec's password. */
+        val secret = TextFieldState()
+        val password = TextFieldState()
+
+        val secretIsEncrypted: Boolean get() = secret.text.trim().startsWith("ncryptsec1")
 
         init {
             viewModelScope.launch {
-                snapshotFlow { npub.text.toString() }.collect { _state.update { it.copy(npubError = false) } }
+                merge(
+                    snapshotFlow { npub.text.toString() },
+                    snapshotFlow { secret.text.toString() },
+                    snapshotFlow { password.text.toString() },
+                ).collect { _state.update { it.copy(npubError = false, importError = null) } }
             }
         }
+
+        /** Opens [mode]'s form, or closes it when it is already open. */
+        fun open(mode: OnboardingMode) =
+            _state.update { it.copy(mode = if (it.mode == mode) OnboardingMode.None else mode) }
 
         fun signInReadOnly() {
             val key = PublicKey.parse(npub.text.toString())
@@ -58,5 +90,32 @@ class OnboardingViewModel
                 return
             }
             viewModelScope.launch { accounts.signIn(Account(parsed, Signer.External(packageName))) }
+        }
+
+        /**
+         * A new built-in key, then (best effort, queued if offline) a profile with the chosen name and
+         * a starter relay list, so others can find the account.
+         */
+        fun createAccount() {
+            val chosen = name.text.toString().trim()
+            if (chosen.isEmpty() || _state.value.busy) return
+            _state.update { it.copy(busy = true) }
+            viewModelScope.launch {
+                localAccounts.create()
+                runCatching {
+                    actions.publishNewProfile(chosen)
+                    actions.publishRelayList(DefaultRelays.starters.map { RelayEntry(it, read = true, write = true) })
+                }
+            }
+        }
+
+        fun importKey() {
+            if (_state.value.busy) return
+            _state.update { it.copy(busy = true) }
+            viewModelScope.launch {
+                val result = localAccounts.import(secret.text.toString(), password.text.toString())
+                val error = (result.exceptionOrNull() as? ImportException)?.error
+                _state.update { it.copy(busy = false, importError = error) }
+            }
         }
     }
