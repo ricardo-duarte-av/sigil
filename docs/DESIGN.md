@@ -1,0 +1,218 @@
+# Sigil — design & implementation proposal
+
+Status: **proposal — decisions recorded in §7** · 2026-12-21
+
+Sigil is a Material 3 Expressive Nostr client for Android, written in Kotlin with Jetpack Compose.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+- A social client for reading, posting, replying, reacting and messaging, with full Material 3 Expressive design.
+- Works well with a small, known relay set (the two self-hosted relays) and also with the public network through the outbox model.
+- Never keep a plaintext private key. Prefer external signers.
+- Every push builds and releases an APK. Version tags also go to Google Play.
+
+**Non-goals for v1**
+- Long-form editing (NIP-23), marketplaces, live streams, communities/groups (NIP-29/72).
+- Lightning wallet. Zaps (NIP-57/NIP-47) come in v1.x.
+
+---
+
+## 2. Protocol scope (NIPs)
+
+Sources: [nostr-protocol/nips](https://github.com/nostr-protocol/nips).
+
+| Tier | NIP | Purpose in Sigil |
+|---|---|---|
+| **Core (MVP)** | 01 | Events, filters, `REQ`/`EVENT`/`EOSE`/`CLOSE`/`OK`/`NOTICE`/`CLOSED` |
+| | 02 | Follow list (kind 3) |
+| | 05 | `name@domain` verification badge |
+| | 10 | Reply threading (`e` tags with `root`/`reply` markers) |
+| | 11 | Relay info document: name, limits, supported NIPs, shown on the relay screen |
+| | 18 | Reposts (kind 6/16) |
+| | 19 / 21 | `npub`/`note`/`nevent`/`nprofile`/`naddr`, plus `nostr:` deep links |
+| | 25 | Reactions (kind 7) |
+| | 27 | Inline mentions rendering |
+| | 42 | Relay AUTH, needed if the self-hosted relays are private/whitelisted |
+| | 65 | Relay list (kind 10002), outbox/inbox routing |
+| **Keys & signing** | 55 | Android signer apps (e.g. Amber) via Intents / ContentProvider — **default login** |
+| | 46 | Remote signer / bunker (`bunker://`, `nostrconnect://`) |
+| | 49 | Encrypted `ncryptsec` key import/export |
+| **Messaging** | 44 | Versioned encryption (ChaCha20 + HMAC-SHA256) |
+| | 59 | Gift wrap / seal |
+| | 17 | Private DMs (kind 14 inside gift wraps, kind 10050 DM relay list). NIP-04 is read-only legacy |
+| **Media** | 92 / 94 | `imeta` tags (dimensions, blurhash, alt text) |
+| | Blossom (BUD-01/02) | Image/video upload to a Blossom server, optionally the user's own |
+| **Moderation** | 09 | Delete requests |
+| | 36 | Content warnings (blur + reveal) |
+| | 51 | Mute list (10000), bookmarks (10003) |
+| | 50 | Search, against relays that advertise it in NIP-11 |
+| **v1.x** | 57 / 47 | Zaps through a Nostr Wallet Connect wallet |
+
+### Relay strategy
+- **Bootstrap set** = the two self-hosted relays. They are the defaults for reading, writing and DM inbox, editable in settings.
+- **Outbox model (NIP-65):** to read someone, fetch their kind-10002 list and query *their* write relays. Publish to the user's own write relays plus the read relays of anyone mentioned. A relay-selection step picks the smallest set of relays that covers the follow list, capped at N connections.
+- The self-hosted relays also act as **backup/aggregator**: everything the user publishes, and the events they interact with, is mirrored there, so the history survives public relays dropping data.
+- **Relay software:** the client only needs NIP-01; NIP-11/42/50 are nice to have. A Go relay (e.g. built on `khatru`) is fine. If the two relays should mirror each other, pick one with NIP-77 negentropy sync (strfry has it built in) or run a sync job between them.
+
+---
+
+## 3. Architecture
+
+### 3.1 Protocol library decision
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Quartz** (`com.vitorpamplona.quartz`, Maven Central, MIT) | Pure Kotlin/KMP. Battle-tested in Amethyst. Already has NIP-44/59/17/46/55/49 and secp256k1-kmp | Large API surface. Follows Amethyst's design choices |
+| rust-nostr `nostr-sdk` (UniFFI bindings) | Complete, includes its own relay pool and DB | Native `.so` per ABI (~10+ MB). Foreign-language debugging. Less idiomatic coroutines |
+| Write our own | Full control | Crypto (Schnorr, NIP-44) is easy to get wrong. Months of work |
+
+**Recommendation:** use Quartz for **event model, crypto and signing** only, and write **our own relay pool and event store**. The pool and store are where client behaviour and UX live, and owning them keeps the outbox model, backpressure and caching under our control. Quartz is wrapped behind a thin `:core:nostr` facade so it can be replaced.
+
+### 3.2 Modules
+
+```
+:app                      – Application, DI graph, navigation host, theme entry
+:core:designsystem        – SigilTheme (MaterialExpressiveTheme), shapes, motion, components
+:core:nostr               – facade over Quartz: Event, Filter, Signer, Nip19, Nip44
+:core:relay               – RelayPool, RelayConnection (OkHttp WS), SubscriptionManager, OutboxRouter
+:core:data                – Room event store, repositories, sync, WorkManager jobs
+:core:signer              – Nip55Signer (Amber), Nip46Signer (bunker), LocalSigner (Keystore)
+:feature:onboarding       – login / create key / pick signer
+:feature:feed             – home, global, lists
+:feature:thread           – note detail + replies
+:feature:profile          – profile, follows, edit
+:feature:compose          – composer, media upload
+:feature:messages         – NIP-17 inbox and conversation
+:feature:notifications    – mentions, replies, reactions, reposts
+:feature:settings         – relays (NIP-11 view), keys, appearance, mute
+```
+
+Build: Gradle version catalog, convention plugins in `build-logic/`, Kotlin 2.x with K2, AGP latest stable.
+
+### 3.3 Stack
+- **UI: bleeding edge, on purpose.** Track the **latest alpha** of `androidx.compose.material3` (**1.6.0-alpha** line at the time of writing; 1.5.0 is the stable baseline). Use the matching alpha of `compose-ui`/`foundation`/`animation`, plus the latest alpha of `material3-adaptive`, `material3-adaptive-navigation-suite` and Navigation 3.
+  - Use the alpha **Compose BOM**, or pin versions explicitly in the catalog when the BOM lags. `@OptIn(ExperimentalMaterial3ExpressiveApi::class)` is allowed project-wide through compiler args (`-opt-in=...`).
+  - **Renovate** (preferred over Dependabot) opens PRs for new `androidx.compose*` alphas automatically, and CI catches API breaks before merge.
+  - Every new expressive component is wrapped in a `:core:designsystem` wrapper (`SigilButtonGroup`, `SigilToolbar`, …). Alpha API churn then lands in one module instead of every feature.
+  - Risk accepted: alpha APIs rename and break between drops. That is cheap to absorb with the wrappers and CI on every push.
+- **State:** MVI-style `ViewModel` exposing `StateFlow<UiState>`, with one-shot effects through `Channel`.
+- **DI:** Hilt (or Koin if you prefer no annotation processing).
+- **Networking:** OkHttp WebSockets, kotlinx.serialization.
+- **Storage:** Room (events, tags index, profiles, relay stats), DataStore (prefs), Tink + Android Keystore for the optional local key.
+- **Images:** Coil 3 (blurhash placeholders from `imeta`, animated GIF/WebP).
+- **Background:** WorkManager for the outbox publish queue (retries while offline), plus a foreground-less periodic sync for notification polling. A UnifiedPush/NIP-XX push bridge can come later; v1 has no FCM dependency, so it stays degoogled-friendly.
+
+### 3.4 Data flow
+
+```
+ UI (Compose) ──intent──▶ ViewModel ──▶ Repository ──▶ Room (single source of truth) ──Flow──▶ UI
+                                            │
+                                            └──▶ SubscriptionManager ──▶ RelayPool ──▶ relays
+                                                       ▲                    │
+                                     verify sig + dedupe (Dispatchers.Default) ◀── EVENT
+```
+- **Offline-first:** the UI only observes Room. Relay events are verified, deduped by id and handled for replaceable/parameterised-replaceable kinds, then upserted.
+- **Subscription manager:** merges filters from all visible screens, closes subscriptions on `EOSE` + leave, uses `since` cursors per relay, and respects NIP-11 `max_subscriptions`/`max_filters`.
+- **Feed pagination:** Paging 3 over Room, with a `RemoteMediator` that issues `until`-bounded `REQ`s.
+- **Cache pruning:** an LRU by `created_at`. Own events, follows' profiles and DMs are never pruned.
+
+### 3.5 Security
+- Default login via **NIP-55 (Amber)** or **NIP-46 bunker**, so the app never sees the nsec.
+- An optional local key is encrypted with Tink AEAD, keyed by an Android Keystore key (StrongBox when available, user-auth-bound optional). Export is `ncryptsec` (NIP-49) only.
+- `android:allowBackup=false` for key material, `FLAG_SECURE` on key screens, and no logging of event content in release builds.
+- Network security config: cleartext `ws://` is allowed only for user-added LAN relays, behind an explicit toggle.
+
+---
+
+## 4. Material 3 Expressive design
+
+Sources: [m3.material.io](https://m3.material.io), [Compose Material 3 releases](https://developer.android.com/jetpack/androidx/releases/compose-material3).
+
+> **Policy:** we ship the newest expressive APIs as soon as they show up in a Material3 alpha. When the spec has a component Compose hasn't shipped yet, we build it in `:core:designsystem` and swap in the official one when it lands.
+
+### 4.1 Theme
+- `MaterialExpressiveTheme(colorScheme, motionScheme = MotionScheme.expressive(), shapes, typography)`.
+- **Color:** dynamic color (Android 12+), with a hand-tuned brand scheme as fallback: a deep violet/indigo "sigil" seed with a warm accent. Light, dark and **AMOLED-black** variants, plus a contrast-level setting (standard/medium/high).
+- **Typography:** emphasized styles (`displayLargeEmphasized`, `titleMediumEmphasized`, …) for display names, headers and counts. Body text stays regular for readability.
+- **Motion:** spring-based `MotionScheme.expressive()` everywhere. Spatial springs for layout, effects springs for colour/alpha. No fixed-duration tweens.
+
+### 4.2 The "sigil" identity idea
+Each pubkey gets a **deterministic avatar frame** chosen from `MaterialShapes` (Cookie9, Clover, Sunny, Pentagon, Gem…) by hashing the pubkey. Avatars are clipped to the shape, and the frame **morphs** (`Morph`) into a circle on press and when the profile opens through a shared-element transition. Users without a picture get the shape filled with a pubkey-derived tonal colour. This gives every account a recognisable glyph — its sigil — and showcases expressive shape morphing.
+
+### 4.3 Screen layout & components
+
+| Area | Expressive treatment |
+|---|---|
+| **App shell** | `NavigationSuiteScaffold`: short **flexible navigation bar** on phones, **expanded/collapsed navigation rail** on foldables and tablets. Destinations: Home · Explore · Messages · Notifications · Profile |
+| **Home feed** | `LargeFlexibleTopAppBar` that collapses on scroll. A **`HorizontalFloatingToolbar`** with an embedded FAB ("Compose") that hides on scroll down and springs back up. Feed switching (Following / Global / Lists) uses a **connected `ButtonGroup`** with toggle buttons |
+| **Note card** | Tonal container with grouped corner radii. The action row is a **`ButtonGroup`** (reply, repost, react, zap) where the pressed button widens and its neighbours compress. Counts animate with springs |
+| **Loading** | **`LoadingIndicator`** (morphing shapes) for pull-to-refresh and the first load. **Wavy `LinearProgressIndicator`** for uploads and publish progress |
+| **Compose** | Full-screen sheet. A **`SplitButton`**: primary "Post", secondary menu with "Post to specific relays…", "Add content warning", "Save draft" |
+| **Thread** | Vertical connector lines. The focused note uses emphasized typography and a larger shape radius |
+| **Profile** | Hero banner with parallax, the sigil-shaped avatar, NIP-05 badge, follow **toggle button** that morphs shape between states |
+| **Messages** | Conversation bubbles with shape grouping (first/middle/last radii). Inbox uses `ListDetailPaneScaffold` (two panes on large screens) |
+| **Settings → Relays** | Per relay: connection-state chip, latency, NIP-11 info, read/write `Switch`es with icons. A FAB menu (**`FloatingActionButtonMenu`**) to add a relay, import from NIP-65 or paste a URL |
+| **Long-press menus** | Expressive vertical menus with grouped sections |
+
+### 4.4 Platform polish
+- Edge-to-edge, predictive back with custom spring animations, shared-element transitions (note → thread, avatar → profile).
+- Adaptive: list-detail on ≥600dp, supporting pane for thread context on ≥840dp.
+- Accessibility: 48dp targets, TalkBack labels on all action buttons, dynamic type tested at 200%, reduced-motion setting that swaps to `MotionScheme.standard()`.
+
+---
+
+## 5. CI/CD (GitHub Actions)
+
+The workflow follows the pattern already proven in `xmuks` (and `jellymusic`): one `ci.yml`, with one machine and one compile for check → test → assemble.
+
+### 5.1 Workflow: `.github/workflows/ci.yml`
+
+| Trigger | Jobs |
+|---|---|
+| Push to any branch, or a PR | `build`: spotless/ktlint + detekt + lint + warning-free compile, unit + Roborazzi screenshot tests, assemble debug/release APK + AAB, upload artifacts |
+| Push to **`main`** | + `prerelease`: GitHub **pre-release** `build-<run_number>` with the APKs attached. It is marked pre-release, so it never shadows a real version. Old `build-*` pre-releases are pruned so only the last 10 remain |
+| Tag **`vX.Y.Z`** | + `verify-tag` (the tag must equal `sigil.versionName` in `gradle.properties`) → `play` (AAB to the **internal** track, `status: completed`, with the R8 mapping) + `release` (GitHub Release, APKs named `sigil-vX.Y.Z-{release,debug}.apk`, notes from `scripts/release-notes.sh`) |
+
+Details carried over from xmuks:
+- **Concurrency** is keyed by commit SHA, and only tag runs cancel (`cancel-in-progress: ${{ github.ref_type == 'tag' }}`). A release run is never killed by its branch twin.
+- **Versioning** lives in `gradle.properties`: `sigil.versionName` and `sigil.versionCode`. A release is a commit that bumps both, followed by the `v*` tag. Pre-release builds from `main` use the same versionCode and add `-build.<run>` to the name. They are not uploaded to Play, so the code cannot collide.
+- **Android SDK** comes from the composite action `.github/actions/android-sdk`: a recent cmdline-tools build that can see API 37.x, cached.
+- **Play upload** uses `r0adkll/upload-google-play@v1` directly. Gradle Play Publisher is not used because it is incompatible with AGP 9.
+- **Signing:** the release is unsigned (with a warning) when the secrets are missing, so forks and PRs still build.
+- The Play and release jobs only run when `github.repository_owner == 'ricardo-duarte-av'`.
+
+### 5.2 Required secrets
+The names match the other apps, so the setup is the same:
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON_BASE64` (raw JSON is also accepted).
+
+### 5.3 One-time manual steps (cannot be automated)
+1. Create `pt.aguiarvieira.sigil` in the Play Console and **upload the first AAB by hand** (from the CI artifact). The Play API refuses uploads for an app with no release.
+2. Give the existing service account release rights on the new app.
+3. Complete the store listing, data-safety form and content rating. Nostr is user-generated content, so Play policy requires report/mute. NIP-56 reports + the NIP-51 mute list cover it.
+
+---
+
+## 6. Roadmap
+
+| Milestone | Scope |
+|---|---|
+| **M0 – Skeleton** | Gradle modules, theme, nav shell, CI pipeline green, empty signed APK released |
+| **M1 – Read** | Relay pool, Room store, login with npub (read-only) / Amber / bunker, home feed, profiles, threads |
+| **M2 – Write** | Compose, reply, react, repost, follow/unfollow, publish queue, NIP-65 outbox |
+| **M3 – Messages** | NIP-17 DMs (NIP-44/59), notifications tab, periodic sync |
+| **M4 – Media & polish** | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts |
+| **v1.0** | Tagged release on the Play internal track |
+| **v1.x** | Zaps (NIP-57 + NWC), lists, long-form read-only, UnifiedPush |
+
+---
+
+## 7. Decisions (2026-12-21)
+1. **Release number** = git tag `vX.Y.Z`. The tag must match `sigil.versionName`.
+2. **Application ID** = `pt.aguiarvieira.sigil`, minSdk 28, target/compile SDK 37.
+3. **GitHub pre-releases** come only from pushes to `main`. Other branches and PRs build and test without releasing.
+4. **Play track** = internal, published live (`status: completed`).
+5. **Relays are public.** Onboarding needs no NIP-42 whitelist step. The two self-hosted relays are the default bootstrap/write/DM relays, and NIP-42 AUTH is still supported for any relay that asks for it.
+6. **Relay software:** any NIP-01-compliant relay works with the client. A Go relay (e.g. one built on `khatru`) is fine. Optional nice-to-haves on the relay side: NIP-11, NIP-42, NIP-50 (search) and NIP-77 (negentropy) for relay-to-relay sync.
