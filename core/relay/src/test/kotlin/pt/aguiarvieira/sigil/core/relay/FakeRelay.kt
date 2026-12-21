@@ -53,14 +53,21 @@ class FakeRelay(
                     extraFrames.forEach { webSocket.send(it.replace("SUB", command.subId)) }
                     webSocket.send(EoseMessage(command.subId).toJson())
                 }
+
                 is EventCmd -> {
                     if (acceptPublishes) stored += command.event
                     webSocket.send(
                         OkMessage(command.event.id, acceptPublishes, if (acceptPublishes) "" else "blocked: test").toJson(),
                     )
                 }
-                is CloseCmd -> Unit
-                else -> Unit
+
+                is CloseCmd -> {
+                    Unit
+                }
+
+                else -> {
+                    Unit
+                }
             }
         }
 

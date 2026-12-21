@@ -56,22 +56,27 @@ class RelayPool(
                 relay.subscribe(subId, filters, incoming)
                 launch {
                     try {
-                        for (item in incoming) {
-                            when (item) {
+                        var open = true
+                        while (open) {
+                            when (val item = incoming.receive()) {
                                 is RelayConnection.Incoming.Ev -> {
                                     val event = item.event
                                     // Matching the filter guards against relays that ignore part of it.
-                                    if (!seen.add(event.id) || filters.none { it.match(event) }) continue
-                                    if (event.verify()) {
-                                        send(RelayMessage.Received(relay.url, event))
-                                    } else {
-                                        seen.remove(event.id)
+                                    val fresh = seen.add(event.id) && filters.any { it.match(event) }
+                                    when {
+                                        !fresh -> Unit
+                                        event.verify() -> send(RelayMessage.Received(relay.url, event))
+                                        else -> seen.remove(event.id)
                                     }
                                 }
-                                RelayConnection.Incoming.Eose -> send(RelayMessage.EndOfStored(relay.url))
+
+                                RelayConnection.Incoming.Eose -> {
+                                    send(RelayMessage.EndOfStored(relay.url))
+                                }
+
                                 is RelayConnection.Incoming.Closed -> {
                                     send(RelayMessage.Closed(relay.url, item.reason))
-                                    break
+                                    open = false
                                 }
                             }
                         }

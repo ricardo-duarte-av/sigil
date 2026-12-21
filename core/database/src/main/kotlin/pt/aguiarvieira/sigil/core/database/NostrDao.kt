@@ -1,0 +1,126 @@
+package pt.aguiarvieira.sigil.core.database
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
+
+private const val NOTE_ROW =
+    """
+    SELECT n.id, n.pubkey, n.kind, n.createdAt, n.content, n.tags, n.rootId, n.replyToId,
+        COALESCE(NULLIF(p.displayName, ''), p.name) AS authorName, p.picture AS authorPicture,
+        n.repostedId, r.pubkey AS rPubkey, r.createdAt AS rCreatedAt, r.content AS rContent, r.tags AS rTags,
+        COALESCE(NULLIF(rp.displayName, ''), rp.name) AS rAuthorName, rp.picture AS rAuthorPicture
+    FROM notes n
+    LEFT JOIN profiles p ON p.pubkey = n.pubkey
+    LEFT JOIN notes r ON r.id = n.repostedId
+    LEFT JOIN profiles rp ON rp.pubkey = r.pubkey
+    """
+
+@Dao
+interface NostrDao {
+    /** Events are immutable: a note already stored is never rewritten. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertNotes(notes: List<NoteEntity>)
+
+    @Query(
+        """
+        INSERT INTO profiles (pubkey, createdAt, name, displayName, picture, banner, about, nip05, lud16, website)
+        VALUES (:pubkey, :createdAt, :name, :displayName, :picture, :banner, :about, :nip05, :lud16, :website)
+        ON CONFLICT(pubkey) DO UPDATE SET
+            createdAt = excluded.createdAt, name = excluded.name, displayName = excluded.displayName,
+            picture = excluded.picture, banner = excluded.banner, about = excluded.about,
+            nip05 = excluded.nip05, lud16 = excluded.lud16, website = excluded.website
+        WHERE excluded.createdAt > profiles.createdAt
+        """,
+    )
+    suspend fun upsertProfileIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        name: String?,
+        displayName: String?,
+        picture: String?,
+        banner: String?,
+        about: String?,
+        nip05: String?,
+        lud16: String?,
+        website: String?,
+    )
+
+    @Query(
+        """
+        INSERT INTO follow_lists (pubkey, createdAt, follows) VALUES (:pubkey, :createdAt, :follows)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, follows = excluded.follows
+        WHERE excluded.createdAt > follow_lists.createdAt
+        """,
+    )
+    suspend fun upsertFollowListIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        follows: String,
+    )
+
+    @Query(
+        """
+        INSERT INTO relay_lists (pubkey, createdAt, read, write) VALUES (:pubkey, :createdAt, :read, :write)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, read = excluded.read, write = excluded.write
+        WHERE excluded.createdAt > relay_lists.createdAt
+        """,
+    )
+    suspend fun upsertRelayListIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        read: String,
+        write: String,
+    )
+
+    @Query("SELECT * FROM profiles WHERE pubkey = :pubkey")
+    fun profile(pubkey: String): Flow<ProfileEntity?>
+
+    @Query("SELECT pubkey FROM profiles WHERE pubkey IN (:pubkeys)")
+    suspend fun knownProfiles(pubkeys: List<String>): List<String>
+
+    @Query("SELECT * FROM follow_lists WHERE pubkey = :pubkey")
+    fun followList(pubkey: String): Flow<FollowListEntity?>
+
+    @Query("SELECT * FROM follow_lists WHERE pubkey = :pubkey")
+    suspend fun followListNow(pubkey: String): FollowListEntity?
+
+    @Query("SELECT * FROM relay_lists WHERE pubkey IN (:pubkeys)")
+    suspend fun relayLists(pubkeys: List<String>): List<RelayListEntity>
+
+    @Query("SELECT * FROM relay_lists WHERE pubkey = :pubkey")
+    fun relayList(pubkey: String): Flow<RelayListEntity?>
+
+    /** Top-level notes and reposts by [authors], newest first. */
+    @Query("$NOTE_ROW WHERE n.pubkey IN (:authors) AND n.replyToId IS NULL ORDER BY n.createdAt DESC LIMIT :limit")
+    fun feed(
+        authors: List<String>,
+        limit: Int,
+    ): Flow<List<NoteRow>>
+
+    /** Every top-level note and repost the cache holds, newest first. */
+    @Query("$NOTE_ROW WHERE n.replyToId IS NULL ORDER BY n.createdAt DESC LIMIT :limit")
+    fun everything(limit: Int): Flow<List<NoteRow>>
+
+    /** Everything [pubkey] posted, replies included, newest first. */
+    @Query("$NOTE_ROW WHERE n.pubkey = :pubkey ORDER BY n.createdAt DESC LIMIT :limit")
+    fun byAuthor(
+        pubkey: String,
+        limit: Int,
+    ): Flow<List<NoteRow>>
+
+    @Query("$NOTE_ROW WHERE n.id = :id")
+    fun note(id: String): Flow<NoteRow?>
+
+    /** A thread: its root and every note that names it as root or replies to it, oldest first. */
+    @Query("$NOTE_ROW WHERE n.id = :rootId OR n.rootId = :rootId OR n.replyToId = :rootId ORDER BY n.createdAt ASC")
+    fun thread(rootId: String): Flow<List<NoteRow>>
+
+    @Query("SELECT rootId FROM notes WHERE id = :id")
+    suspend fun rootOf(id: String): String?
+
+    @Query("SELECT MAX(createdAt) FROM notes WHERE pubkey IN (:authors)")
+    suspend fun newestBy(authors: List<String>): Long?
+}

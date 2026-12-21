@@ -1,0 +1,73 @@
+package pt.aguiarvieira.sigil.core.data
+
+import pt.aguiarvieira.sigil.core.database.NoteRow
+import pt.aguiarvieira.sigil.core.database.ProfileEntity
+import pt.aguiarvieira.sigil.core.nostr.PublicKey
+
+/** A note ready to show. A repost is a [Note] whose [reposted] holds the original (null until it arrives). */
+data class Note(
+    val id: String,
+    val author: PublicKey,
+    val authorName: String?,
+    val authorPicture: String?,
+    val createdAt: Long,
+    val content: String,
+    val rootId: String?,
+    val replyToId: String?,
+    val isRepost: Boolean,
+    val reposted: Note?,
+)
+
+data class Profile(
+    val key: PublicKey,
+    /** Display name, falling back to the plain name. */
+    val name: String?,
+    /** The plain `name` field, shown as a handle when it differs from [name]. */
+    val handle: String?,
+    val picture: String?,
+    val banner: String?,
+    val about: String?,
+    val nip05: String?,
+    val lud16: String?,
+    val website: String?,
+)
+
+internal fun NoteRow.toNote(): Note? {
+    val author = PublicKey.parse(pubkey) ?: return null
+    return Note(
+        id = id,
+        author = author,
+        authorName = authorName,
+        authorPicture = authorPicture,
+        createdAt = createdAt,
+        content = content,
+        rootId = rootId,
+        replyToId = replyToId,
+        isRepost = repostedId != null,
+        reposted = repostedNote(),
+    )
+}
+
+/** The reposted note, once it has arrived (the LEFT JOIN columns are all null until then). */
+private fun NoteRow.repostedNote(): Note? {
+    val id = repostedId ?: return null
+    val key = rPubkey?.let(PublicKey::parse) ?: return null
+    val content = rContent ?: return null
+    val createdAt = rCreatedAt ?: return null
+    return Note(id, key, rAuthorName, rAuthorPicture, createdAt, content, null, null, false, null)
+}
+
+internal fun ProfileEntity.toProfile(): Profile? =
+    PublicKey.parse(pubkey)?.let { key ->
+        Profile(
+            key = key,
+            name = displayName ?: name,
+            handle = name?.takeIf { it != displayName },
+            picture = picture,
+            banner = banner,
+            about = about,
+            nip05 = nip05,
+            lud16 = lud16,
+            website = website,
+        )
+    }

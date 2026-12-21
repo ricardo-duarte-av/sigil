@@ -112,7 +112,13 @@ class RelayPoolTest {
             }
         }
         val req = relayA.commands.filterIsInstance<ReqCmd>().single()
-        assertEquals(req.subId, relayA.commands.filterIsInstance<CloseCmd>().single().subId)
+        assertEquals(
+            req.subId,
+            relayA.commands
+                .filterIsInstance<CloseCmd>()
+                .single()
+                .subId
+        )
     }
 
     @Test
@@ -133,7 +139,12 @@ class RelayPoolTest {
     fun `reconnects and re-sends the subscription after the relay drops`() {
         relayA.stored += note("before")
         // First connection fails outright; the second is a working relay.
-        serverA.enqueue(mockwebserver3.MockResponse.Builder().code(503).build())
+        serverA.enqueue(
+            mockwebserver3.MockResponse
+                .Builder()
+                .code(503)
+                .build()
+        )
         relayA.enqueueConnection()
 
         val received = storedFrom(relayA).filterIsInstance<RelayMessage.Received>()

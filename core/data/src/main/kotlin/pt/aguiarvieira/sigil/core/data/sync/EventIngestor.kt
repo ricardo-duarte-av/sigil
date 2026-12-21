@@ -1,0 +1,161 @@
+package pt.aguiarvieira.sigil.core.data.sync
+
+import com.vitorpamplona.quartz.nip01Core.core.Event
+import com.vitorpamplona.quartz.nip01Core.crypto.verify
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import pt.aguiarvieira.sigil.core.database.NostrDao
+import pt.aguiarvieira.sigil.core.database.NoteEntity
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Turns verified events into cache rows. Handles the kinds M1 reads: profiles (0), notes (1),
+ * follow lists (3), reposts (6, 16) and relay lists (10002). Everything else is ignored for now.
+ */
+@Singleton
+class EventIngestor
+    @Inject
+    constructor(
+        private val dao: NostrDao,
+    ) {
+        suspend fun ingest(event: Event) {
+            when (event.kind) {
+                KIND_METADATA -> {
+                    ingestProfile(event)
+                }
+
+                KIND_NOTE -> {
+                    dao.insertNotes(listOf(note(event, repostedId = null)))
+                }
+
+                KIND_FOLLOWS -> {
+                    dao.upsertFollowListIfNewer(
+                        event.pubKey,
+                        event.createdAt,
+                        Nip10
+                            .tagValues(event.tags, "p")
+                            .filter(::isHexKey)
+                            .distinct()
+                            .joinToString("\n"),
+                    )
+                }
+
+                KIND_REPOST, KIND_GENERIC_REPOST -> {
+                    ingestRepost(event)
+                }
+
+                KIND_RELAY_LIST -> {
+                    ingestRelayList(event)
+                }
+
+                else -> {
+                    Unit
+                }
+            }
+        }
+
+        private suspend fun ingestProfile(event: Event) {
+            val json = runCatching { Json.parseToJsonElement(event.content).jsonObject }.getOrNull() ?: return
+
+            fun field(vararg names: String): String? =
+                names.firstNotNullOfOrNull { name ->
+                    (json[name] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                }
+            dao.upsertProfileIfNewer(
+                pubkey = event.pubKey,
+                createdAt = event.createdAt,
+                name = field("name", "username"),
+                displayName = field("display_name", "displayName"),
+                picture = field("picture", "image"),
+                banner = field("banner"),
+                about = field("about"),
+                nip05 = field("nip05"),
+                lud16 = field("lud16"),
+                website = field("website"),
+            )
+        }
+
+        private suspend fun ingestRepost(event: Event) {
+            val repostedId = Nip10.tagValues(event.tags, "e").lastOrNull()?.takeIf(::isHexKey)
+            dao.insertNotes(listOf(note(event, repostedId)))
+            // NIP-18: the content may carry the reposted note itself. It is only trusted once verified.
+            val inner = event.content.takeIf { it.startsWith("{") }?.let { Event.fromJsonOrNull(it) } ?: return
+            val isTheTarget = inner.id == repostedId && inner.kind == KIND_NOTE
+            if (isTheTarget && inner.verify()) ingest(inner)
+        }
+
+        private suspend fun ingestRelayList(event: Event) {
+            val read = mutableListOf<String>()
+            val write = mutableListOf<String>()
+            event.tags.filter { it.size >= 2 && it[0] == "r" }.forEach { tag ->
+                val url = RelayUrl.parse(tag[1])?.value ?: return@forEach
+                when (tag.getOrNull(2)) {
+                    "read" -> {
+                        read += url
+                    }
+
+                    "write" -> {
+                        write += url
+                    }
+
+                    else -> {
+                        read += url
+                        write += url
+                    }
+                }
+            }
+            dao.upsertRelayListIfNewer(
+                event.pubKey,
+                event.createdAt,
+                read.distinct().joinToString("\n"),
+                write.distinct().joinToString("\n"),
+            )
+        }
+
+        private fun note(
+            event: Event,
+            repostedId: String?,
+        ): NoteEntity {
+            val thread = if (repostedId == null) Nip10.thread(event.tags) else Nip10.Thread(null, null)
+            return NoteEntity(
+                id = event.id,
+                pubkey = event.pubKey,
+                kind = event.kind,
+                createdAt = event.createdAt,
+                content = event.content,
+                tags = tagsToJson(event.tags),
+                sig = event.sig,
+                rootId = thread.rootId,
+                replyToId = thread.replyToId,
+                repostedId = repostedId,
+            )
+        }
+
+        companion object {
+            const val KIND_METADATA = 0
+            const val KIND_NOTE = 1
+            const val KIND_FOLLOWS = 3
+            const val KIND_REPOST = 6
+            const val KIND_GENERIC_REPOST = 16
+            const val KIND_RELAY_LIST = 10002
+
+            private val HEX_KEY = Regex("^[0-9a-f]{64}$")
+
+            fun isHexKey(value: String) = HEX_KEY.matches(value)
+
+            fun tagsToJson(tags: Array<Array<String>>): String =
+                JsonArray(tags.map { tag -> JsonArray(tag.map(::JsonPrimitive)) }).toString()
+
+            fun tagsFromJson(json: String): List<List<String>> =
+                runCatching {
+                    (Json.parseToJsonElement(json) as JsonArray).map { tag ->
+                        (tag as JsonArray).map { (it as JsonPrimitive).content }
+                    }
+                }.getOrDefault(emptyList())
+        }
+    }
