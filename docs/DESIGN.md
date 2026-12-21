@@ -52,9 +52,18 @@ Sources: [nostr-protocol/nips](https://github.com/nostr-protocol/nips).
 | **v1.x** | 57 / 47 | Zaps through a Nostr Wallet Connect wallet |
 
 ### Relay strategy
-- **Bootstrap set** = the two self-hosted relays. They are the defaults for reading, writing and DM inbox, editable in settings.
+Default relays do three different jobs, and each gets a different set:
+
+| Role | Purpose | Relays |
+|---|---|---|
+| **Indexers** (discovery) | Find a user's kind 0/3/10002 on first login and resolve unknown pubkeys. Invisible to the user | `wss://purplepag.es`, `wss://relay.damus.io`, `wss://nos.lol`, `wss://relay.primal.net` |
+| **Existing account** | Nothing. As soon as the user's NIP-65 list (kind 10002) is found, it drives all reads and writes | The user's own |
+| **New account starter set** | Where a brand-new user's first posts go. Shown as a **relay picker** at signup, with 3–4 popular relays pre-checked | Popular public relays. The self-hosted strfry relays are listed as an option, unchecked |
+
+- **The self-hosted relays are not the app's defaults.** They are the owner's *home relays*: they appear in the owner's own NIP-65 list, so the outbox model routes to them automatically, and they serve as backup/mirror for that account. Making a personal relay every user's default would cost reach (new users' posts would be invisible), create a single point of failure, bring spam, moderation and legal burden, and erode community trust.
+- **Default lists are not hardcoded forever.** They ship as an in-app JSON default and can later be overridden by a small remote config (e.g. a file in this repo or a NIP-51 relay set). A dead relay is then swapped out without an app release.
 - **Outbox model (NIP-65):** to read someone, fetch their kind-10002 list and query *their* write relays. Publish to the user's own write relays plus the read relays of anyone mentioned. A relay-selection step picks the smallest set of relays that covers the follow list, capped at N connections.
-- The self-hosted relays also act as **backup/aggregator**: everything the user publishes, and the events they interact with, is mirrored there, so the history survives public relays dropping data.
+- **Relay health:** per-relay stats (connect success, latency, `OK` failure rate) are stored locally. Unhealthy relays are deprioritised in selection and flagged on the relay settings screen.
 - **Relay software: strfry** on both servers. The two relays mirror each other through `strfry sync` / `strfry router`, using NIP-77 negentropy. The client only needs NIP-01. NIP-11 is used by the relay screen, and NIP-50 search is used only if a search plugin is added.
 
 ---
@@ -214,6 +223,7 @@ The names match the other apps, so the setup is the same:
 2. **Application ID** = `pt.aguiarvieira.sigil`, minSdk 28, target/compile SDK 37.
 3. **GitHub pre-releases** come only from pushes to `main`. Other branches and PRs build and test without releasing.
 4. **Distribution = GitHub Releases only for now.** Play comes later, on the internal track, published live (`status: completed`).
-5. **Relays are public.** Onboarding needs no NIP-42 whitelist step. The two self-hosted relays are the default bootstrap/write/DM relays, and NIP-42 AUTH is still supported for any relay that asks for it.
+5. **Relays are public.** Onboarding needs no NIP-42 whitelist step. NIP-42 AUTH is still supported for any relay that asks for it.
 6. **Relay software = strfry** on both servers, synced through negentropy (NIP-77).
 7. **Protocol library = Quartz.** It is pure Kotlin (no native libs, smaller APK), proven in Amethyst, and already covers NIP-44/59/17/46/55/49. rust-nostr's main advantages, its built-in pool and DB, are the parts we write ourselves.
+8. **Default relays** = well-known public indexers and starter relays, not the self-hosted ones. The self-hosted strfry relays are the owner's home relays, set through the owner's NIP-65 list (see §2, Relay strategy).
