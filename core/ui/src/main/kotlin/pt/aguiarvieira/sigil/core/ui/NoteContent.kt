@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -165,7 +166,11 @@ private fun ContentWarning(
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onShow) { Text(stringResource(R.string.content_warning_show)) }
+            // On the bar's colour, not primary: the two needn't contrast in every theme.
+            TextButton(
+                onClick = onShow,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onTertiaryContainer),
+            ) { Text(stringResource(R.string.content_warning_show), fontWeight = FontWeight.Bold) }
         }
     }
 }
