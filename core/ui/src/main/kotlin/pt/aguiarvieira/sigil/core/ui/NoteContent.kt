@@ -142,7 +142,9 @@ private fun ContentWarning(
     onShow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The whole bar reveals: a plain Surface would swallow taps outside the button.
     Surface(
+        onClick = onShow,
         color = MaterialTheme.colorScheme.tertiaryContainer,
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth(),
