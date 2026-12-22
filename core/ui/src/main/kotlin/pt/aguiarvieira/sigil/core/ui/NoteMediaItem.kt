@@ -213,7 +213,7 @@ private fun ZoomableImage(item: NoteMediaItem) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val transform =
-        rememberTransformableState { zoom, pan, _ ->
+        rememberTransformableState { _, zoom, pan, _ ->
             scale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
             offset = if (scale == 1f) Offset.Zero else offset + pan * scale
         }

@@ -59,6 +59,18 @@ data class FollowListEntity(
     val content: String,
 )
 
+/**
+ * The newest NIP-51 mute list (kind 10000) per author: its public [tags] as JSON, and [content]
+ * (other clients may keep private mutes there, encrypted) so an edit can keep it.
+ */
+@Entity(tableName = "mute_lists")
+data class MuteListEntity(
+    @PrimaryKey val pubkey: String,
+    val createdAt: Long,
+    val tags: String,
+    val content: String,
+)
+
 /** The newest NIP-65 relay list (kind 10002) per author: relay URLs, newline-separated. */
 @Entity(tableName = "relay_lists")
 data class RelayListEntity(

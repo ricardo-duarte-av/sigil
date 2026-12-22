@@ -57,4 +57,17 @@
     <string name="edit_profile_lud16_hint">For zaps, e.g. name@wallet.example</string>
     <string name="edit_profile_upload">Upload an image</string>
     <string name="edit_profile_upload_failed">Upload failed. %1$s</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="muted_done">Muted. Their notes are hidden from your feeds.</string>
+    <string name="muted_title">Muted</string>
+    <string name="muted_subtitle">Hidden from your feeds, on every Nostr app that reads your mute list</string>
+    <string name="muted_people">People</string>
+    <string name="muted_words">Words and hashtags</string>
+    <string name="muted_threads">Threads</string>
+    <string name="muted_threads_count">%1$d muted threads</string>
+    <string name="muted_add_hint">A word, or #hashtag</string>
+    <string name="muted_add">Mute</string>
+    <string name="muted_none">Nothing muted.</string>
+    <string name="muted_unmute_all_threads">Unmute all</string>
 </resources>

@@ -48,6 +48,7 @@ import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
 import pt.aguiarvieira.sigil.feature.profile.EditProfileRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
+import pt.aguiarvieira.sigil.feature.profile.MutedRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
@@ -225,6 +226,7 @@ private fun Shell(
                             onOpenKey = { backStack.add(KeyBackupKey) },
                             onMessage = { backStack.add(ChatKey(it.hex)) },
                             onEditProfile = { backStack.add(EditProfileKey) },
+                            onOpenMuteList = { backStack.add(MutedKey) },
                         )
                     }
                     entry<NoteKey> { key ->
@@ -250,12 +252,14 @@ private fun Shell(
                                 onOpenKey = { backStack.add(KeyBackupKey) },
                                 onMessage = { backStack.add(ChatKey(it.hex)) },
                                 onEditProfile = { backStack.add(EditProfileKey) },
+                                onOpenMuteList = { backStack.add(MutedKey) },
                             )
                         }
                     }
                     entry<RelaysKey> { RelaysRoute(onBack = back) }
                     entry<KeyBackupKey> { KeyRoute(onBack = back) }
                     entry<EditProfileKey> { EditProfileRoute(onBack = back) }
+                    entry<MutedKey> { MutedRoute(onBack = back, onOpenProfile = openProfile) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(
                             replyTo = key.replyTo,

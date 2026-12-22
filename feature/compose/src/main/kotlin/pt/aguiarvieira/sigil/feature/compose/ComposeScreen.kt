@@ -86,6 +86,7 @@ fun ComposeRoute(
             WriteMessage.Queued to stringResource(R.string.compose_queued),
             WriteMessage.Failed to stringResource(R.string.compose_failed),
             WriteMessage.Reposted to "",
+            WriteMessage.Muted to "",
         )
     val resources = LocalResources.current
     val close by rememberUpdatedState(onDone)

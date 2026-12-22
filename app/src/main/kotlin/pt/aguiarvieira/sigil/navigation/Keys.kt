@@ -40,3 +40,6 @@ import kotlinx.serialization.Serializable
 
 /** Editing the account's own profile (kind 0). */
 @Serializable data object EditProfileKey : NavKey
+
+/** The account's mute list. */
+@Serializable data object MutedKey : NavKey

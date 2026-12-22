@@ -98,6 +98,26 @@ interface NostrDao {
     @Query("SELECT pubkey FROM profiles WHERE pubkey IN (:pubkeys)")
     suspend fun knownProfiles(pubkeys: List<String>): List<String>
 
+    @Query(
+        """
+        INSERT INTO mute_lists (pubkey, createdAt, tags, content) VALUES (:pubkey, :createdAt, :tags, :content)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, tags = excluded.tags, content = excluded.content
+        WHERE excluded.createdAt > mute_lists.createdAt
+        """,
+    )
+    suspend fun upsertMuteListIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        tags: String,
+        content: String,
+    )
+
+    @Query("SELECT * FROM mute_lists WHERE pubkey = :pubkey")
+    fun muteList(pubkey: String): Flow<MuteListEntity?>
+
+    @Query("SELECT * FROM mute_lists WHERE pubkey = :pubkey")
+    suspend fun muteListNow(pubkey: String): MuteListEntity?
+
     @Query("SELECT * FROM follow_lists WHERE pubkey = :pubkey")
     fun followList(pubkey: String): Flow<FollowListEntity?>
 

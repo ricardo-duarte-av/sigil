@@ -23,4 +23,10 @@
     <string name="media_open">Open media</string>
     <string name="media_close">Close</string>
     <string name="media_position">%1$d of %2$d</string>
+    <string name="message_muted">Muted. It\'s hidden from your feeds.</string>
+    <string name="action_more">More</string>
+    <string name="action_mute_author">Mute %1$s</string>
+    <string name="action_mute_thread">Mute this thread</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_copy_text">Copy text</string>
 </resources>

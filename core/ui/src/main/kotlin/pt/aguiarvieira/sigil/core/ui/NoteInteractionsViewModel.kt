@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Interactions
+import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.Signer
@@ -30,7 +31,7 @@ data class InteractionState(
 )
 
 /** What a write attempt has to tell the user. */
-enum class WriteMessage { ReadOnly, Queued, Failed, Reposted }
+enum class WriteMessage { ReadOnly, Queued, Failed, Reposted, Muted }
 
 /** Likes and reposts from any list of notes, shared by every screen that shows them. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,6 +66,11 @@ class NoteInteractionsViewModel
         fun repost(noteId: String) {
             if (noteId in state.value.interactions.reposted) return
             write(done = WriteMessage.Reposted) { actions.repost(noteId) }
+        }
+
+        /** Adds [target] to the mute list; what it hides disappears from every feed. */
+        fun mute(target: MuteTarget) {
+            write(done = WriteMessage.Muted) { actions.mute(target) }
         }
 
         private fun write(

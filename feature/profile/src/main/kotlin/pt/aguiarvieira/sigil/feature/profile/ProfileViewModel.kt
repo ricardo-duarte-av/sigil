@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Note
@@ -45,6 +46,8 @@ data class ProfileState(
     val followed: Boolean = false,
     /** A follow or unfollow is being signed and sent. */
     val followBusy: Boolean = false,
+    /** The signed-in account muted this one: its notes are hidden from feeds. */
+    val muted: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,6 +73,13 @@ class ProfileViewModel
                 if (account == null) flowOf(false) else repository.follows(account.key).map { key.hex in it }
             }
 
+        /** Whether the account follows this one, and whether it muted it. */
+        private val relation =
+            combine(
+                followedByMe,
+                repository.mutes.map { key.hex in it.people }
+            ) { followed, muted -> followed to muted }
+
         private val content =
             combine(repository.profile(key), repository.notesBy(key, NOTES_LIMIT), repository.follows(key)) {
                 profile,
@@ -84,9 +94,9 @@ class ProfileViewModel
                 content,
                 accounts.account,
                 loading,
-                followedByMe,
+                relation,
                 followBusy,
-            ) { base, account, loading, followed, busy ->
+            ) { base, account, loading, (followed, muted), busy ->
                 base.copy(
                     isOwn = account?.key == key,
                     readOnly = account?.key == key && account.signer == Signer.ReadOnly,
@@ -94,6 +104,7 @@ class ProfileViewModel
                     loading = loading,
                     followed = followed,
                     followBusy = busy,
+                    muted = muted,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ProfileState(key))
 
@@ -108,6 +119,17 @@ class ProfileViewModel
                     }
                 followBusy.value = false
                 message?.let { _messages.send(it) }
+            }
+        }
+
+        fun toggleMute() {
+            val target = MuteTarget.Person(key.hex)
+            val mute = !state.value.muted
+            viewModelScope.launch {
+                NoteInteractionsViewModel
+                    .writeAndReport(done = if (mute) WriteMessage.Muted else null) {
+                        if (mute) actions.mute(target) else actions.unmute(target)
+                    }?.let { _messages.send(it) }
             }
         }
 

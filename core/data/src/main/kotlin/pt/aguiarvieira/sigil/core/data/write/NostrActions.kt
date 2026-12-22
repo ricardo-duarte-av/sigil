@@ -5,6 +5,7 @@ import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
 import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
@@ -12,6 +13,7 @@ import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_MUTE_LIST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REACTION
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_RELAY_LIST
@@ -95,6 +97,14 @@ class NostrActions
             return sign(KIND_METADATA, emptyList(), content)
         }
 
+        /** Adds [target] to the account's NIP-51 mute list (kind 10000), keeping all else in it. */
+        suspend fun mute(target: MuteTarget) = editMutes { tags -> tags + listOf(listOf(target.tag, target.value)) }
+
+        suspend fun unmute(vararg targets: MuteTarget) =
+            editMutes { tags ->
+                tags.filterNot { tag -> targets.any { tag.size > 1 && tag[0] == it.tag && tag[1] == it.value } }
+            }
+
         suspend fun follow(key: PublicKey) = editFollows { tags -> tags + listOf(listOf("p", key.hex)) }
 
         suspend fun unfollow(key: PublicKey) = editFollows { tags -> tags.filterNot { it.isPTagFor(key.hex) } }
@@ -110,6 +120,15 @@ class NostrActions
             val tags = current?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty()
             val edited = NoteTags.distinctTags(edit(tags))
             return sign(KIND_FOLLOWS, edited, current?.content.orEmpty())
+        }
+
+        /** Like [editFollows]: starts from the newest list the relays have, keeps its private content. */
+        private suspend fun editMutes(edit: (List<List<String>>) -> List<List<String>>): PublishOutcome {
+            val account = accounts.account.first() ?: throw ReadOnlyAccountException()
+            refresh.syncAccount(account.key)
+            val current = dao.muteListNow(account.key.hex)
+            val tags = current?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty()
+            return sign(KIND_MUTE_LIST, NoteTags.distinctTags(edit(tags)), current?.content.orEmpty())
         }
 
         private suspend fun sign(

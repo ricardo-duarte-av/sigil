@@ -8,11 +8,13 @@ import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.sync.OutboxRouter
 import pt.aguiarvieira.sigil.core.database.NostrDao
@@ -58,12 +60,16 @@ class Notifications
         private val dao: NostrDao,
         private val sync: NostrSync,
         private val router: OutboxRouter,
+        private val repository: NostrRepository,
     ) {
         fun feed(
             account: PublicKey,
             limit: Int,
         ): Flow<List<Notification>> =
-            dao.notifications(account.hex, pTag(account), limit).map { rows -> rows.mapNotNull { it.toNotification() } }
+            combine(dao.notifications(account.hex, pTag(account), limit), repository.mutes) { rows, mutes ->
+                // Muted people's replies, reactions and reposts don't show either.
+                rows.mapNotNull { it.toNotification() }.filterNot { it.actor.hex in mutes.people }
+            }
 
         /** Notifications newer than the last [markSeen]. */
         fun unread(account: PublicKey): Flow<Int> =

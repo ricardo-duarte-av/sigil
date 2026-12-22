@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -33,6 +35,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -89,6 +92,7 @@ fun ProfileRoute(
     onOpenKey: () -> Unit,
     onMessage: (PublicKey) -> Unit,
     onEditProfile: () -> Unit,
+    onOpenMuteList: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -102,6 +106,7 @@ fun ProfileRoute(
             WriteMessage.Queued to stringResource(R.string.follow_queued),
             WriteMessage.Failed to stringResource(R.string.follow_failed),
             WriteMessage.Reposted to "",
+            WriteMessage.Muted to stringResource(R.string.muted_done),
         )
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) } }
     Scaffold(
@@ -120,6 +125,24 @@ fun ProfileRoute(
                     if (!state.isOwn) {
                         FilledTonalIconButton(onClick = { onMessage(state.key) }) {
                             Icon(Icons.Outlined.Mail, stringResource(R.string.message_button))
+                        }
+                        FilledTonalIconToggleButton(
+                            checked = state.muted,
+                            onCheckedChange = { viewModel.toggleMute() }
+                        ) {
+                            Icon(
+                                if (state.muted) {
+                                    Icons.AutoMirrored.Filled.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Outlined.VolumeOff
+                                },
+                                stringResource(if (state.muted) R.string.unmute else R.string.mute),
+                            )
+                        }
+                    }
+                    if (state.isOwn) {
+                        FilledTonalIconButton(onClick = onOpenMuteList) {
+                            Icon(Icons.AutoMirrored.Outlined.VolumeOff, stringResource(R.string.muted_title))
                         }
                     }
                     if (state.localKey) {

@@ -22,8 +22,9 @@ import kotlinx.coroutines.Dispatchers
         DmRelayListEntity::class,
         GiftWrapEntity::class,
         MessageEntity::class,
+        MuteListEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -49,7 +50,7 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -71,5 +72,16 @@ internal val MIGRATION_5_6 =
     object : Migration(5, 6) {
         override suspend fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE messages ADD COLUMN seen INTEGER NOT NULL DEFAULT 1")
+        }
+    }
+
+/** The NIP-51 mute list. */
+internal val MIGRATION_6_7 =
+    object : Migration(6, 7) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `mute_lists` (`pubkey` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`tags` TEXT NOT NULL, `content` TEXT NOT NULL, PRIMARY KEY(`pubkey`))",
+            )
         }
     }

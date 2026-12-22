@@ -3,10 +3,13 @@ package pt.aguiarvieira.sigil.core.data
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
@@ -23,8 +26,27 @@ class NostrRepository
     @Inject
     constructor(
         private val dao: NostrDao,
+        accounts: AccountStore,
     ) {
         // ---- Reads ----
+
+        /** The signed-in account's mutes, applied to every feed and thread below. */
+        val mutes: Flow<Mutes> =
+            accounts.account
+                .map { it?.key?.hex }
+                .distinctUntilChanged()
+                .flatMapLatest { me ->
+                    if (me == null) {
+                        flowOf(Mutes())
+                    } else {
+                        dao.muteList(me).map { list ->
+                            list?.let { Mutes.from(EventIngestor.tagsFromJson(it.tags)) } ?: Mutes()
+                        }
+                    }
+                }.distinctUntilChanged()
+
+        private fun Flow<List<Note>>.unmuted(): Flow<List<Note>> =
+            combine(this, mutes) { notes, mutes -> if (mutes.isEmpty) notes else notes.filterNot(mutes::hides) }
 
         fun follows(account: PublicKey): Flow<List<String>> =
             dao.followList(account.hex).map { list ->
@@ -40,13 +62,14 @@ class NostrRepository
             account: PublicKey,
             limit: Int,
         ): Flow<List<Note>> =
-            follows(account).flatMapLatest { follows ->
-                dao.feed(follows + account.hex, limit).map { rows -> rows.mapNotNull { it.toNote() } }
-            }
+            follows(account)
+                .flatMapLatest { follows ->
+                    dao.feed(follows + account.hex, limit).map { rows -> rows.mapNotNull { it.toNote() } }
+                }.unmuted()
 
         /** Every top-level note the cache holds: what the starter relays sent for Global, and all else seen. */
         fun globalFeed(limit: Int): Flow<List<Note>> =
-            dao.everything(limit).map { rows -> rows.mapNotNull { it.toNote() } }
+            dao.everything(limit).map { rows -> rows.mapNotNull { it.toNote() } }.unmuted()
 
         fun notesBy(
             author: PublicKey,
@@ -74,12 +97,17 @@ class NostrRepository
 
         /** [noteId]'s whole thread, root first; follows the root as soon as the note itself is known. */
         fun thread(noteId: String): Flow<List<Note>> =
-            dao.note(noteId).flatMapLatest { row ->
-                when {
-                    row == null -> flow { emit(emptyList()) }
-                    else -> dao.thread(row.rootId ?: row.id).map { rows -> rows.mapNotNull { it.toNote() } }
+            dao
+                .note(noteId)
+                .flatMapLatest { row ->
+                    when {
+                        row == null -> flow { emit(emptyList()) }
+                        else -> dao.thread(row.rootId ?: row.id).map { rows -> rows.mapNotNull { it.toNote() } }
+                    }
+                }.let { thread ->
+                    // The note asked for always shows; muted replies around it don't.
+                    combine(thread, mutes) { notes, mutes -> notes.filter { it.id == noteId || !mutes.hides(it) } }
                 }
-            }
 
         /** [key]'s NIP-65 relays in list order, or null when no list has been seen. */
         fun relayList(key: PublicKey): Flow<List<RelayEntry>?> =

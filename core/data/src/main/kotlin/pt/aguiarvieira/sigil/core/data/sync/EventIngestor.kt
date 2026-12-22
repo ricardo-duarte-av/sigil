@@ -56,6 +56,10 @@ class EventIngestor
                     ingestReaction(event)
                 }
 
+                KIND_MUTE_LIST -> {
+                    dao.upsertMuteListIfNewer(event.pubKey, event.createdAt, tagsToJson(event.tags), event.content)
+                }
+
                 KIND_REPOST, KIND_GENERIC_REPOST -> {
                     ingestRepost(event)
                 }
@@ -174,6 +178,7 @@ class EventIngestor
             const val KIND_REACTION = 7
             const val KIND_GENERIC_REPOST = 16
             const val KIND_RELAY_LIST = 10002
+            const val KIND_MUTE_LIST = 10000
 
             private val HEX_KEY = Regex("^[0-9a-f]{64}$")
 
