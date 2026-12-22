@@ -59,4 +59,15 @@
         <item quantity="many">%d a ver</item>
         <item quantity="other">%d a ver</item>
     </plurals>
+    <string name="live_chat_empty">Ainda não há mensagens. Diga olá!</string>
+    <string name="live_chat_placeholder">Conversar</string>
+    <string name="live_chat_send">Enviar</string>
+    <string name="live_chat_failed">Não foi possível enviar. Verifique se a sua conta pode assinar.</string>
+    <string name="live_anonymous">Alguém anónimo</string>
+    <string name="live_zap">Zap</string>
+    <plurals name="live_zapped">
+        <item quantity="one">%1$s enviou um zap de %2$d sat</item>
+        <item quantity="many">%1$s enviou um zap de %2$d sats</item>
+        <item quantity="other">%1$s enviou um zap de %2$d sats</item>
+    </plurals>
 </resources>

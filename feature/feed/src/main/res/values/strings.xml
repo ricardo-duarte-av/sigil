@@ -57,4 +57,14 @@
         <item quantity="one">%d watching</item>
         <item quantity="other">%d watching</item>
     </plurals>
+    <string name="live_chat_empty">No messages yet. Say hello!</string>
+    <string name="live_chat_placeholder">Chat</string>
+    <string name="live_chat_send">Send</string>
+    <string name="live_chat_failed">Couldn\'t send. Check that your account can sign.</string>
+    <string name="live_anonymous">Someone anonymous</string>
+    <string name="live_zap">Zap</string>
+    <plurals name="live_zapped">
+        <item quantity="one">%1$s zapped %2$d sat</item>
+        <item quantity="other">%1$s zapped %2$d sats</item>
+    </plurals>
 </resources>

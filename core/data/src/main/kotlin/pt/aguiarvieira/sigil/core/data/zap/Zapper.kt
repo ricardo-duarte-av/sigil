@@ -52,11 +52,13 @@ class Zapper
                 ?.trim()
                 ?.takeIf { it.contains('@') || LnurlBech32.decode(it) != null }
 
+        /** Zaps [recipient], for a note ([noteId]) or an addressable event such as a stream ([eventAddress]). */
         suspend fun zap(
             recipient: PublicKey,
             noteId: String?,
             sats: Long,
             comment: String,
+            eventAddress: String? = null,
         ): ZapOutcome {
             val address = address(recipient) ?: throw ZapException("No lightning address on this profile")
             val pay = lnurl.resolve(address)
@@ -65,7 +67,12 @@ class Zapper
                 if (pay.allowsNostr &&
                     pay.nostrPubkey != null
                 ) {
-                    zapRequest(recipient, noteId, msats, comment)
+                    zapRequest(
+                        recipient,
+                        listOfNotNull(noteId?.let { "e" to it }, eventAddress?.let { "a" to it }),
+                        msats,
+                        comment
+                    )
                 } else {
                     null
                 }
@@ -78,7 +85,7 @@ class Zapper
         /** The signed kind-9734 request: who is zapped, what, how much, and where to publish the receipt. */
         private suspend fun zapRequest(
             recipient: PublicKey,
-            noteId: String?,
+            about: List<Pair<String, String>>,
             msats: Long,
             comment: String,
         ): Event {
@@ -95,7 +102,7 @@ class Zapper
                     add(listOf("relays") + relays)
                     add(listOf("amount", msats.toString()))
                     add(listOf("p", recipient.hex))
-                    if (noteId != null) add(listOf("e", noteId))
+                    about.forEach { (name, value) -> add(listOf(name, value)) }
                 }
             return signer.sign(
                 createdAt = System.currentTimeMillis() / MILLIS,

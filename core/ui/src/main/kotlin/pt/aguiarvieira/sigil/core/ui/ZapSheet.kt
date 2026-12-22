@@ -52,7 +52,8 @@ fun ZapSheet(
     target: ZapTarget,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ZapViewModel = hiltViewModel(key = "zap:${target.recipient.hex}:${target.noteId}"),
+    viewModel: ZapViewModel =
+        hiltViewModel(key = "zap:${target.recipient.hex}:${target.noteId}:${target.eventAddress}"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val comment = rememberTextFieldState()

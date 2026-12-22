@@ -93,7 +93,16 @@ class ZapViewModel
             if (_state.value.busy) return
             _state.update { it.copy(busy = true, error = null) }
             try {
-                when (val outcome = zapper.zap(target.recipient, target.noteId, sats, comment.trim())) {
+                when (
+                    val outcome =
+                        zapper.zap(
+                            target.recipient,
+                            target.noteId,
+                            sats,
+                            comment.trim(),
+                            target.eventAddress
+                        )
+                ) {
                     ZapOutcome.Paid -> _outcomes.send(ZapResult.Paid(sats))
                     is ZapOutcome.Invoice -> _outcomes.send(ZapResult.PayElsewhere(outcome.invoice))
                 }

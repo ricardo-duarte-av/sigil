@@ -5,6 +5,7 @@ import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.groups.Groups
 import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
+import pt.aguiarvieira.sigil.core.data.live.LiveChat
 import pt.aguiarvieira.sigil.core.data.media.Blossom
 import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
@@ -36,6 +37,7 @@ object SignerPermissions {
             NoteKinds.KIND_POLL,
             NoteKinds.KIND_POLL_RESPONSE,
             Groups.KIND_CHAT,
+            LiveChat.KIND_CHAT,
             Reports.KIND,
             NostrContent.KIND_ARTICLE,
             Communities.KIND_COMMENT,

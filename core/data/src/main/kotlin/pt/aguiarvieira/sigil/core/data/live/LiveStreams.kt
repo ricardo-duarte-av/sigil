@@ -8,6 +8,7 @@ import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,7 +28,12 @@ data class LiveStream(
     val participants: Int?,
     val startedAt: Long?,
     val updatedAt: Long,
+    /** Where its chat and zaps are published (`relays` tag). */
+    val relays: List<RelayUrl> = emptyList(),
 ) {
+    /** `30311:<owner>:<d>`, the `a` tag that chat messages and zaps name. */
+    val address: String get() = "${LiveStreams.KIND_LIVE}:$owner:$d"
+
     enum class Status { Planned, Live, Ended }
 }
 
@@ -114,6 +120,12 @@ class LiveStreams
                     participants = tag("current_participants")?.toIntOrNull(),
                     startedAt = tag("starts")?.toLongOrNull(),
                     updatedAt = event.createdAt,
+                    relays =
+                        event.tags
+                            .filter { it.firstOrNull() == "relays" }
+                            .flatMap { it.drop(1) }
+                            .mapNotNull(RelayUrl::parse)
+                            .distinct(),
                 )
             }
         }
