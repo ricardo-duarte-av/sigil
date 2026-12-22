@@ -70,4 +70,20 @@
         <item quantity="many">%1$s enviou um zap de %2$d sats</item>
         <item quantity="other">%1$s enviou um zap de %2$d sats</item>
     </plurals>
+    <string name="calendar_not_found">Não foi possível encontrar este evento.</string>
+    <string name="calendar_going">Vou</string>
+    <string name="calendar_maybe">Talvez</string>
+    <string name="calendar_declined">Não posso</string>
+    <string name="calendar_read_only">Esta conta é só de leitura. Para responder, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
+    <string name="calendar_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
+    <plurals name="calendar_going_count">
+        <item quantity="one">%d vai</item>
+        <item quantity="many">%d vão</item>
+        <item quantity="other">%d vão</item>
+    </plurals>
+    <plurals name="calendar_maybe_count">
+        <item quantity="one">%d talvez</item>
+        <item quantity="many">%d talvez</item>
+        <item quantity="other">%d talvez</item>
+    </plurals>
 </resources>

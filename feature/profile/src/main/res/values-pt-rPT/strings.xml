@@ -183,4 +183,5 @@
     <string name="status_cancel">Cancelar</string>
     <string name="status_music">A ouvir</string>
     <string name="status_general">Estado</string>
+    <string name="badge_close">Fechar</string>
 </resources>

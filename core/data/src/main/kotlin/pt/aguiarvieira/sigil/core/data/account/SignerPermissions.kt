@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data.account
 
+import pt.aguiarvieira.sigil.core.data.calendar.CalendarEvents
 import pt.aguiarvieira.sigil.core.data.communities.Communities
 import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
@@ -40,6 +41,7 @@ object SignerPermissions {
             Groups.KIND_CHAT,
             LiveChat.KIND_CHAT,
             UserStatuses.KIND,
+            CalendarEvents.KIND_RSVP,
             Reports.KIND,
             NostrContent.KIND_ARTICLE,
             Communities.KIND_COMMENT,

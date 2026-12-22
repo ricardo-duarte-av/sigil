@@ -56,6 +56,7 @@ import pt.aguiarvieira.sigil.core.nostr.NostrContent
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.ArticleByline
 import pt.aguiarvieira.sigil.core.ui.LocalMediaPolicy
+import pt.aguiarvieira.sigil.core.ui.LocalOpenAddress
 import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 
@@ -149,8 +150,9 @@ private fun ArticleBody(
 ) {
     val web = LocalUriHandler.current
     val openArticle = LocalOpenArticle.current
+    val openAddress = LocalOpenAddress.current
     val links =
-        remember(web, openArticle, onOpenNote, onOpenProfile) {
+        remember(web, openArticle, openAddress, onOpenNote, onOpenProfile) {
             NostrLinks(web) { part ->
                 when (part) {
                     is ContentPart.Mention -> {
@@ -163,6 +165,10 @@ private fun ArticleBody(
 
                     is ContentPart.Article -> {
                         openArticle(part.author, part.d)
+                    }
+
+                    is ContentPart.Address -> {
+                        openAddress(part.kind, part.author, part.d)
                     }
 
                     else -> {}

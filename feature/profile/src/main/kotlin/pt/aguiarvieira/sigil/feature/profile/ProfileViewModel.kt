@@ -30,6 +30,8 @@ import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.LocalAccounts
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.badges.Badge
+import pt.aguiarvieira.sigil.core.data.badges.Badges
 import pt.aguiarvieira.sigil.core.data.identity.Nip05
 import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
 import pt.aguiarvieira.sigil.core.data.status.UserStatus
@@ -61,6 +63,8 @@ data class ProfileState(
     val nip05: Nip05Status? = null,
     /** What they say they're up to or listening to (NIP-38). */
     val statuses: List<UserStatus> = emptyList(),
+    /** The NIP-58 badges they show, each checked against its award. */
+    val badges: List<Badge> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,8 +80,10 @@ class ProfileViewModel
         private val localAccounts: LocalAccounts,
         nip05: Nip05,
         private val userStatuses: UserStatuses,
+        private val badgeSource: Badges,
     ) : ViewModel() {
         private val statuses = MutableStateFlow<List<UserStatus>>(emptyList())
+        private val badges = MutableStateFlow<List<Badge>>(emptyList())
         private val key = requireNotNull(PublicKey.parse(keyHex)) { "Not a public key: $keyHex" }
         private val loading = MutableStateFlow(true)
         private val followBusy = MutableStateFlow(false)
@@ -125,7 +131,9 @@ class ProfileViewModel
 
         val state: StateFlow<ProfileState> =
             combine(
-                content.combine(statuses) { base, statuses -> base.copy(statuses = statuses) },
+                combine(content, statuses, badges) { base, statuses, badges ->
+                    base.copy(statuses = statuses, badges = badges)
+                },
                 accounts.account,
                 loading,
                 relation,
@@ -191,6 +199,7 @@ class ProfileViewModel
 
         init {
             viewModelScope.launch { statuses.value = runCatching { userStatuses.of(key) }.getOrDefault(emptyList()) }
+            viewModelScope.launch { badges.value = runCatching { badgeSource.of(key) }.getOrDefault(emptyList()) }
             viewModelScope.launch {
                 try {
                     refresh.syncProfile(key)

@@ -67,4 +67,18 @@
         <item quantity="one">%1$s zapped %2$d sat</item>
         <item quantity="other">%1$s zapped %2$d sats</item>
     </plurals>
+    <string name="calendar_not_found">This event couldn\'t be found.</string>
+    <string name="calendar_going">Going</string>
+    <string name="calendar_maybe">Maybe</string>
+    <string name="calendar_declined">Can\'t go</string>
+    <string name="calendar_read_only">This account is read-only. To answer, add this account\'s key in Settings, under Change how you sign.</string>
+    <string name="calendar_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
+    <plurals name="calendar_going_count">
+        <item quantity="one">%d going</item>
+        <item quantity="other">%d going</item>
+    </plurals>
+    <plurals name="calendar_maybe_count">
+        <item quantity="one">%d maybe</item>
+        <item quantity="other">%d maybe</item>
+    </plurals>
 </resources>

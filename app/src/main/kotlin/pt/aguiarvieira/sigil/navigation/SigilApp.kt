@@ -53,6 +53,7 @@ import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalOpenAddress
 import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
 import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
 import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
@@ -62,6 +63,7 @@ import pt.aguiarvieira.sigil.core.ui.ZapTarget
 import pt.aguiarvieira.sigil.feature.articles.ArticleEditorRoute
 import pt.aguiarvieira.sigil.feature.articles.ArticleRoute
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
+import pt.aguiarvieira.sigil.feature.feed.CalendarEventRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunitiesRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunityRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
@@ -133,6 +135,11 @@ fun SigilApp(
         if (backStack.lastOrNull() != key) backStack.add(key)
     }
 
+    val openAddress: (Int, PublicKey, String) -> Unit = { kind, author, d ->
+        val key = addressKey(kind, author.hex, d)
+        if (key != null && backStack.lastOrNull() != key) backStack.add(key)
+    }
+
     var zapTarget by remember { mutableStateOf<ZapTarget?>(null) }
     val openZap: (ZapTarget) -> Unit = { zapTarget = it }
 
@@ -141,6 +148,7 @@ fun SigilApp(
         LocalOpenHashtag provides openHashtag,
         LocalOpenZap provides openZap,
         LocalOpenArticle provides openArticle,
+        LocalOpenAddress provides openAddress,
     ) {
         Box(modifier) {
             Shell(backStack, current, account, Routes(openNote, openProfile, back, reply, quote, notify))
@@ -363,6 +371,16 @@ private fun Shell(
                     entry<LiveKey>(metadata = detail) { key ->
                         LiveStreamRoute(owner = key.owner, d = key.d, onBack = back, onOpenProfile = openProfile)
                     }
+                    entry<CalendarEventKey>(metadata = detail) { key ->
+                        CalendarEventRoute(
+                            kind = key.kind,
+                            author = key.author,
+                            d = key.d,
+                            onBack = back,
+                            onOpenProfile = openProfile,
+                            onOpenNote = openNote,
+                        )
+                    }
                     entry<CommunitiesKey> {
                         CommunitiesRoute(onBack = back, onOpen = { backStack.add(CommunityKey(it.owner, it.d)) })
                     }
@@ -513,6 +531,10 @@ private fun NavBackStack<NavKey>.open(target: LaunchTarget) {
 
         is LaunchTarget.Article -> {
             add(ArticleKey(target.pubkey, target.d))
+        }
+
+        is LaunchTarget.Address -> {
+            addressKey(target.kind, target.pubkey, target.d)?.let(::add)
         }
 
         is LaunchTarget.Share -> {

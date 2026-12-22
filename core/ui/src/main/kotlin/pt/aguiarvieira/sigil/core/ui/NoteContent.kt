@@ -68,18 +68,26 @@ fun NoteContent(
     val openHashtag = LocalOpenHashtag.current
     val openArticle = LocalOpenArticle.current
     val articleLabel = stringResource(R.string.article_label)
+    val openAddress = LocalOpenAddress.current
+    val addressLabels =
+        mapOf(
+            NostrContent.KIND_LIVE to "🔴 " + stringResource(R.string.live_label),
+            NostrContent.KIND_CALENDAR_DATE to "📅 " + stringResource(R.string.calendar_label),
+            NostrContent.KIND_CALENDAR_TIME to "📅 " + stringResource(R.string.calendar_label),
+            NostrContent.KIND_COMMUNITY to "👥 " + stringResource(R.string.community_label),
+        )
     val context = LocalContext.current
     val mentioned = remember(parts) { parts.filterIsInstance<ContentPart.Mention>().map { it.key.hex }.distinct() }
     val names by remember(mentioned) { context.embeds().names(mentioned) }.collectAsStateWithLifecycle(emptyMap())
     val text =
-        remember(parts, linkColor, quoteLabel, openHashtag, openArticle, embeds, names) {
+        remember(parts, linkColor, quoteLabel, openHashtag, openArticle, openAddress, embeds, names) {
             val shown = if (embeds) parts.filterNot { it is ContentPart.Quote } else parts
             annotated(
                 shown,
                 linkColor,
                 quoteLabel,
                 names,
-                Opens(onOpenProfile, onOpenNote, openHashtag, openArticle, articleLabel)
+                Opens(onOpenProfile, onOpenNote, openHashtag, openArticle, articleLabel, openAddress, addressLabels)
             ).trimEnd()
         }
     val quotes =
@@ -167,6 +175,8 @@ private class Opens(
     val hashtag: (String) -> Unit,
     val article: (PublicKey, String) -> Unit,
     val articleLabel: String,
+    val address: (Int, PublicKey, String) -> Unit,
+    val addressLabels: Map<Int, String>,
 )
 
 private fun annotated(
@@ -214,6 +224,15 @@ private fun annotated(
                     withLink(LinkAnnotation.Clickable(part.raw, mentionStyle) { open.article(part.author, part.d) }) {
                         append("📄 ${open.articleLabel}")
                     }
+                }
+
+                is ContentPart.Address -> {
+                    val link =
+                        LinkAnnotation.Clickable(
+                            part.raw,
+                            mentionStyle
+                        ) { open.address(part.kind, part.author, part.d) }
+                    withLink(link) { append(open.addressLabels[part.kind] ?: part.raw) }
                 }
             }
         }

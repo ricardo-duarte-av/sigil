@@ -179,4 +179,5 @@
     <string name="status_cancel">Cancel</string>
     <string name="status_music">Listening to</string>
     <string name="status_general">Status</string>
+    <string name="badge_close">Close</string>
 </resources>

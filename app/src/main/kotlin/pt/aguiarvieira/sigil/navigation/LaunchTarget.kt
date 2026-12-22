@@ -41,6 +41,13 @@ sealed interface LaunchTarget {
         val d: String,
     ) : LaunchTarget
 
+    /** A live stream, calendar event or community, from a `nostr:naddr…` link. */
+    data class Address(
+        val kind: Int,
+        val pubkey: String,
+        val d: String,
+    ) : LaunchTarget
+
     /** Text and media shared from another app, for a new note. */
     data class Share(
         val text: String?,
@@ -70,6 +77,7 @@ sealed interface LaunchTarget {
                     is Profile -> "profile" to target.pubkey
                     is WalletConnect -> "wallet" to target.uri
                     is Article -> "article" to "${target.pubkey}:${target.d}"
+                    is Address -> "address" to "${target.kind}:${target.pubkey}:${target.d}"
                     is Share, is Browser -> error("Not opened from a notification")
                 }
             return Intent(context, MainActivity::class.java)
@@ -92,6 +100,7 @@ sealed interface LaunchTarget {
                 "profile" -> arg?.let(::Profile)
                 "wallet" -> arg?.let(::WalletConnect)
                 "article" -> arg?.split(":", limit = 2)?.takeIf { it.size == 2 }?.let { Article(it[0], it[1]) }
+                "address" -> arg?.let(::address)
                 else -> intent.dataString?.let(::fromUri)
             }
         }
@@ -129,11 +138,20 @@ sealed interface LaunchTarget {
             return if (text == null && kept.isEmpty()) null else Share(text, kept.map(Uri::toString))
         }
 
+        private fun address(arg: String): Address? {
+            val parts = arg.split(":", limit = ADDRESS_PARTS)
+            val kind = parts.firstOrNull()?.toIntOrNull()
+            return if (parts.size == ADDRESS_PARTS && kind != null) Address(kind, parts[1], parts[2]) else null
+        }
+
+        private const val ADDRESS_PARTS = 3
+
         private fun fromNostrUri(uri: String): LaunchTarget? =
             when (val part = NostrContent.parse(uri.trim()).singleOrNull()) {
                 is ContentPart.Mention -> Profile(part.key.hex)
                 is ContentPart.Quote -> Note(part.noteId, part.author?.hex)
                 is ContentPart.Article -> Article(part.author.hex, part.d)
+                is ContentPart.Address -> Address(part.kind, part.author.hex, part.d)
                 else -> null
             }
     }

@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.navigation
 
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
+import pt.aguiarvieira.sigil.core.nostr.NostrContent
 
 /** A note in its thread; [author] (hex) helps find it on the author's relays. */
 @Serializable data class NoteKey(
@@ -109,3 +110,24 @@ import kotlinx.serialization.Serializable
     val owner: String,
     val d: String,
 ) : NavKey
+
+/** A NIP-52 calendar event, by its kind (date or time based), author and `d`. */
+@Serializable data class CalendarEventKey(
+    val kind: Int,
+    val author: String,
+    val d: String,
+) : NavKey
+
+/** Where an `naddr` link to a live stream, calendar event or community leads; null for other kinds. */
+fun addressKey(
+    kind: Int,
+    author: String,
+    d: String,
+): NavKey? =
+    when (kind) {
+        NostrContent.KIND_LIVE -> LiveKey(author, d)
+        NostrContent.KIND_COMMUNITY -> CommunityKey(author, d)
+        NostrContent.KIND_CALENDAR_DATE, NostrContent.KIND_CALENDAR_TIME -> CalendarEventKey(kind, author, d)
+        NostrContent.KIND_ARTICLE -> ArticleKey(author, d)
+        else -> null
+    }

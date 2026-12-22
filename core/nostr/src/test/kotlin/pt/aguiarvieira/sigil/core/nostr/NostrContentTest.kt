@@ -36,6 +36,16 @@ class NostrContentTest {
     }
 
     @Test
+    fun `an naddr to a calendar event or stream is an address part`() {
+        val author = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+        val naddr = NAddress.create(NostrContent.KIND_CALENDAR_TIME, author, "meetup", emptyList())
+        assertEquals(
+            listOf(ContentPart.Address(NostrContent.KIND_CALENDAR_TIME, PublicKey.parse(author)!!, "meetup", "nostr:$naddr")),
+            NostrContent.parse("nostr:$naddr"),
+        )
+    }
+
+    @Test
     fun `an naddr to something else stays text`() {
         val naddr = NAddress.create(30000, "c".repeat(64), "list", emptyList())
         assertEquals(listOf(ContentPart.Text("nostr:$naddr")), NostrContent.parse("nostr:$naddr"))

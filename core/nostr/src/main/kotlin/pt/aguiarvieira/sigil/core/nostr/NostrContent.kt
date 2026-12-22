@@ -52,12 +52,30 @@ sealed interface ContentPart {
         val d: String,
         val raw: String,
     ) : ContentPart
+
+    /**
+     * NIP-21/27 `nostr:naddr…` naming another addressable event Sigil opens: a live stream, a
+     * calendar event or a community ([NostrContent.OPENED_KINDS]).
+     */
+    data class Address(
+        val kind: Int,
+        val author: PublicKey,
+        val d: String,
+        val raw: String,
+    ) : ContentPart
 }
 
 /** Splits note content into text, links, images, hashtags, mentions and quotes (NIP-21, NIP-27). */
 object NostrContent {
     /** NIP-23 long-form content. */
     const val KIND_ARTICLE = 30023
+
+    /** NIP-53 live events, NIP-52 calendar events (date and time based), NIP-72 communities. */
+    const val KIND_LIVE = 30311
+    const val KIND_CALENDAR_DATE = 31922
+    const val KIND_CALENDAR_TIME = 31923
+    const val KIND_COMMUNITY = 34550
+    val OPENED_KINDS = setOf(KIND_LIVE, KIND_CALENDAR_DATE, KIND_CALENDAR_TIME, KIND_COMMUNITY)
     private val TOKEN =
         Regex(
             """(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)""" +
@@ -113,10 +131,13 @@ object NostrContent {
             }
 
             is NAddress -> {
-                PublicKey
-                    .parse(entity.author)
-                    ?.takeIf { entity.kind == KIND_ARTICLE }
-                    ?.let { ContentPart.Article(it, entity.dTag, raw) }
+                PublicKey.parse(entity.author)?.let { author ->
+                    when (entity.kind) {
+                        KIND_ARTICLE -> ContentPart.Article(author, entity.dTag, raw)
+                        in OPENED_KINDS -> ContentPart.Address(entity.kind, author, entity.dTag, raw)
+                        else -> null
+                    }
+                }
             }
 
             else -> {

@@ -46,4 +46,4 @@ Compose:
     active: true
   CompositionLocalAllowlist:
     active: true
-    allowedCompositionLocals: [LocalSnackbar, LocalOpenHashtag, LocalOpenZap, LocalMediaPolicy, LocalOpenArticle]
+    allowedCompositionLocals: [LocalSnackbar, LocalOpenHashtag, LocalOpenZap, LocalMediaPolicy, LocalOpenArticle, LocalOpenAddress]

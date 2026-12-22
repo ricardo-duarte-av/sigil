@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLengthTrim
@@ -99,6 +101,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.data.badges.Badge
 import pt.aguiarvieira.sigil.core.data.identity.Nip05
 import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
 import pt.aguiarvieira.sigil.core.data.status.UserStatus
@@ -203,6 +206,9 @@ fun ProfileRoute(
             }
             item(key = "status") {
                 Statuses(state.statuses, canSet = state.isOwn && !state.readOnly, onSet = viewModel::setStatus)
+            }
+            if (state.badges.isNotEmpty()) {
+                item(key = "badges") { BadgeRow(state.badges) }
             }
             if (state.hashtags.isNotEmpty()) {
                 item(key = "hashtags") { FollowedHashtags(state.hashtags) }
@@ -651,3 +657,46 @@ private fun StatusDialog(
 }
 
 private const val STATUS_MAX = 140
+
+/** The badges they show; a tap tells what one is and who gave it. */
+@Composable
+private fun BadgeRow(badges: List<Badge>) {
+    var open by remember { mutableStateOf<Badge?>(null) }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(badges, key = { "${it.issuer.hex}:${it.d}" }) { badge ->
+            AsyncImage(
+                model = badge.thumb ?: badge.image,
+                contentDescription = badge.name,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .size(BADGE_SIZE)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .clickable { open = badge },
+            )
+        }
+    }
+    open?.let { badge ->
+        AlertDialog(
+            onDismissRequest = { open = null },
+            icon = {
+                AsyncImage(
+                    model = badge.image ?: badge.thumb,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(BADGE_LARGE).clip(CircleShape),
+                )
+            },
+            title = { Text(badge.name) },
+            text = { badge.description?.let { Text(it) } },
+            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.badge_close)) } },
+        )
+    }
+}
+
+private val BADGE_SIZE = 40.dp
+private val BADGE_LARGE = 96.dp

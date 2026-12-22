@@ -99,4 +99,7 @@
     <string name="translated_from">Translated from %1$s</string>
     <string name="translate_not_needed">This is already in your language, or Sigil can\'t tell which language it is.</string>
     <string name="translate_failed">Couldn\'t translate (%1$s).</string>
+    <string name="live_label">Live stream</string>
+    <string name="calendar_label">Event</string>
+    <string name="community_label">Community</string>
 </resources>
