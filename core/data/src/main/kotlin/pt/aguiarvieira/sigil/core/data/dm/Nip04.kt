@@ -1,6 +1,7 @@
 package pt.aguiarvieira.sigil.core.data.dm
 
 import com.vitorpamplona.quartz.nip01Core.core.Event
+import com.vitorpamplona.quartz.nip01Core.crypto.verify
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import pt.aguiarvieira.sigil.core.database.RelayListEntity
