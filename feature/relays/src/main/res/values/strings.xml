@@ -14,9 +14,9 @@
     <string name="relays_suggested">Suggestions</string>
     <string name="relays_save">Save</string>
     <string name="relays_saved">Relay list published to %1$d of %2$d relays</string>
-    <string name="relays_read_only">This account is read-only. Sign in with a signer app to edit your relay list.</string>
+    <string name="relays_read_only">This account is read-only. To edit your relay list, add this account\'s key in Settings, under Change how you sign.</string>
     <string name="relays_queued">No relay answered. Your list is queued and will be retried.</string>
-    <string name="relays_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="relays_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
     <string name="relay_status_connected">Connected</string>
     <string name="relay_status_connecting">Connecting</string>
     <string name="relay_status_waiting">Unreachable, retrying</string>

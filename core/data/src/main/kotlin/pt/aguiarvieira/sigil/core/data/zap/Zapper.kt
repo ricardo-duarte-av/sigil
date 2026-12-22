@@ -105,10 +105,10 @@ class Zapper
             )
         }
 
-        private companion object {
+        companion object {
             const val KIND_ZAP_REQUEST = 9734
-            const val MSATS = 1000L
-            const val MILLIS = 1000L
-            const val MAX_RELAYS = 6
+            private const val MSATS = 1000L
+            private const val MILLIS = 1000L
+            private const val MAX_RELAYS = 6
         }
     }

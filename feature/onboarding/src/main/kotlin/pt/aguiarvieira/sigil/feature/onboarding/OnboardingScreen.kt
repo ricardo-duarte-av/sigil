@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Key
@@ -32,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,36 +64,102 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import pt.aguiarvieira.sigil.core.data.account.ImportError
+import pt.aguiarvieira.sigil.core.data.account.Nip55
+import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.designsystem.component.MorphShape
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 
-/** First run: sign in with a NIP-55 signer app, or browse read-only with a public key. */
+/**
+ * First run: where the account's key lives. A signer app (NIP-55), a key kept by Sigil, a remote
+ * signer (NIP-46), or just a public key to browse. With [changeSigner], the signed-in account moves
+ * to another of these instead: same key, everything kept ([onBack] when done or abandoned).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingRoute(
     modifier: Modifier = Modifier,
+    changeSigner: Boolean = false,
+    onBack: () -> Unit = {},
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val signerInstalled = remember { Nip55.isSignerInstalled(context) }
-    val signerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val parsed = if (result.resultCode == Activity.RESULT_OK) Nip55.parseResult(result.data) else null
-            viewModel.onSignerResult(parsed?.first, parsed?.second)
+    val currentOnBack by rememberUpdatedState(onBack)
+    LaunchedEffect(changeSigner) { if (changeSigner) viewModel.beginChange() }
+    LaunchedEffect(state.changed) { if (state.changed) currentOnBack() }
+    val changing = state.changing
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        ) {
+            if (changeSigner) {
+                ChangeHeader(changing?.signer)
+            } else {
+                WelcomeHeader()
+            }
+            // Changing waits for the account, so every way in knows which key it must give. It leaves
+            // out the current way, a new account and read-only (which would drop the key), and a
+            // second bunker (its client key would replace the working one).
+            if (!changeSigner || changing != null) {
+                val current = changing?.signer
+                val context = LocalContext.current
+                val signerInstalled = remember { Nip55.isSignerInstalled(context) }
+                SignerAppWay(signerInstalled, state, onResult = viewModel::onSignerResult, alone = !changeSigner)
+                if (!changeSigner) {
+                    CreateWay(
+                        state,
+                        viewModel.name,
+                        primary = !signerInstalled,
+                        onToggle = { viewModel.open(OnboardingMode.Create) },
+                        onCreate = viewModel::createAccount,
+                    )
+                }
+                if (current != Signer.Local) {
+                    ImportWay(
+                        state,
+                        viewModel.secret,
+                        viewModel.password,
+                        encrypted = viewModel.secretIsEncrypted,
+                        onToggle = { viewModel.open(OnboardingMode.Import) },
+                        onImport = viewModel::importKey,
+                    )
+                }
+                if (current !is Signer.Bunker) {
+                    BunkerWay(
+                        state,
+                        viewModel.bunker,
+                        onToggle = { viewModel.open(OnboardingMode.Bunker) },
+                        onConnect = viewModel::connectBunker,
+                    )
+                }
+                if (!changeSigner) {
+                    ReadOnlyWay(
+                        state,
+                        viewModel.npub,
+                        onToggle = { viewModel.open(OnboardingMode.ReadOnly) },
+                        onContinue = viewModel::signInReadOnly,
+                    )
+                }
+            }
         }
+        if (changeSigner) {
+            IconButton(onClick = onBack, modifier = Modifier.safeDrawingPadding().padding(4.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.onboarding_back))
+            }
+        }
+    }
+}
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-    ) {
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WelcomeHeader(modifier: Modifier = Modifier) {
+    Section(modifier) {
         MorphingSigil(Modifier.padding(top = 24.dp).size(168.dp))
         Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.displayLargeEmphasized)
         Text(
@@ -99,10 +168,82 @@ fun OnboardingRoute(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Hint(stringResource(R.string.onboarding_choose))
+    }
+}
 
-        if (signerInstalled) {
+/** A centred column with the screen's spacing. */
+@Composable
+private fun Section(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ChangeHeader(
+    current: Signer?,
+    modifier: Modifier = Modifier,
+) {
+    Section(modifier) {
+        MorphingSigil(Modifier.padding(top = 32.dp).size(96.dp))
+        Text(
+            stringResource(R.string.onboarding_change_title),
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            textAlign = TextAlign.Center,
+        )
+        Hint(stringResource(R.string.onboarding_change_explain))
+        if (current == Signer.Local) Hint(stringResource(R.string.onboarding_change_local_key))
+    }
+}
+
+@Composable
+private fun CreateWay(
+    state: OnboardingState,
+    name: TextFieldState,
+    primary: Boolean,
+    onToggle: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    Choice(
+        icon = Icons.Outlined.AddCircle,
+        label = stringResource(R.string.onboarding_create),
+        open = state.mode == OnboardingMode.Create,
+        onClick = onToggle,
+        primary = primary,
+    ) {
+        Hint(stringResource(R.string.onboarding_local_warning))
+        Field(name, stringResource(R.string.onboarding_name_label), onGo = onCreate)
+        Continue(enabled = !state.busy && name.text.isNotBlank(), busy = state.busy, onClick = onCreate)
+    }
+}
+
+/** The signer-app button when one is [installed]; else, when it's the first way offered, why not. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SignerAppWay(
+    installed: Boolean,
+    state: OnboardingState,
+    onResult: (String?, String?) -> Unit,
+    alone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val parsed = if (result.resultCode == Activity.RESULT_OK) Nip55.parseResult(result.data) else null
+            onResult(parsed?.first, parsed?.second)
+        }
+    Section(modifier) {
+        if (installed) {
             Button(
-                onClick = { signerLauncher.launch(Nip55.getPublicKeyIntent()) },
+                onClick = { launcher.launch(Nip55.getPublicKeyIntent()) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight),
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
@@ -115,87 +256,90 @@ fun OnboardingRoute(
                 )
             }
             Hint(stringResource(R.string.onboarding_signer_hint))
-        } else {
+        } else if (alone) {
             Hint(stringResource(R.string.onboarding_no_signer))
         }
         if (state.signerFailed) Hint(stringResource(R.string.onboarding_signer_failed), error = true)
+        if (installed && state.importError == ImportError.OtherAccount && state.mode == OnboardingMode.None) {
+            Hint(stringResource(R.string.onboarding_other_account), error = true)
+        }
+    }
+}
 
-        Choice(
-            icon = Icons.Outlined.AddCircle,
-            label = stringResource(R.string.onboarding_create),
-            open = state.mode == OnboardingMode.Create,
-            onClick = { viewModel.open(OnboardingMode.Create) },
-            primary = !signerInstalled,
-        ) {
-            Hint(stringResource(R.string.onboarding_local_warning))
-            Field(viewModel.name, stringResource(R.string.onboarding_name_label), onGo = viewModel::createAccount)
-            Continue(
-                enabled = !state.busy && viewModel.name.text.isNotBlank(),
-                busy = state.busy,
-                onClick = viewModel::createAccount,
-            )
+@Composable
+private fun ImportWay(
+    state: OnboardingState,
+    secret: TextFieldState,
+    password: TextFieldState,
+    encrypted: Boolean,
+    onToggle: () -> Unit,
+    onImport: () -> Unit,
+) {
+    Choice(
+        icon = Icons.Outlined.Key,
+        label = stringResource(R.string.onboarding_import),
+        open = state.mode == OnboardingMode.Import,
+        onClick = onToggle,
+    ) {
+        Hint(stringResource(R.string.onboarding_local_warning))
+        Field(
+            secret,
+            stringResource(R.string.onboarding_secret_label),
+            secret = true,
+            error = state.importError?.let { importErrorText(it) },
+            onGo = onImport,
+        )
+        if (encrypted) {
+            Field(password, stringResource(R.string.onboarding_password_label), secret = true, onGo = onImport)
         }
-        Choice(
-            icon = Icons.Outlined.Key,
-            label = stringResource(R.string.onboarding_import),
-            open = state.mode == OnboardingMode.Import,
-            onClick = { viewModel.open(OnboardingMode.Import) },
-        ) {
-            Hint(stringResource(R.string.onboarding_local_warning))
-            Field(
-                viewModel.secret,
-                stringResource(R.string.onboarding_secret_label),
-                secret = true,
-                error = state.importError?.let { importErrorText(it) },
-                onGo = viewModel::importKey,
-            )
-            if (viewModel.secretIsEncrypted) {
-                Field(
-                    viewModel.password,
-                    stringResource(R.string.onboarding_password_label),
-                    secret = true,
-                    onGo = viewModel::importKey,
-                )
-            }
-            Continue(
-                enabled = !state.busy && viewModel.secret.text.isNotBlank(),
-                busy = state.busy,
-                onClick = viewModel::importKey,
-            )
-        }
-        Choice(
-            icon = Icons.Outlined.Cloud,
-            label = stringResource(R.string.onboarding_bunker),
-            open = state.mode == OnboardingMode.Bunker,
-            onClick = { viewModel.open(OnboardingMode.Bunker) },
-        ) {
-            Hint(stringResource(R.string.onboarding_bunker_hint))
-            Field(
-                viewModel.bunker,
-                stringResource(R.string.onboarding_bunker_label),
-                error = state.importError?.let { importErrorText(it) },
-                onGo = viewModel::connectBunker,
-            )
-            Continue(
-                enabled = !state.busy && viewModel.bunker.text.isNotBlank(),
-                busy = state.busy,
-                onClick = viewModel::connectBunker,
-            )
-        }
-        Choice(
-            icon = Icons.Outlined.Visibility,
-            label = stringResource(R.string.onboarding_read_only),
-            open = state.mode == OnboardingMode.ReadOnly,
-            onClick = { viewModel.open(OnboardingMode.ReadOnly) },
-        ) {
-            Field(
-                viewModel.npub,
-                stringResource(R.string.onboarding_npub_label),
-                error = if (state.npubError) stringResource(R.string.onboarding_npub_error) else null,
-                onGo = viewModel::signInReadOnly,
-            )
-            Continue(enabled = viewModel.npub.text.isNotBlank(), busy = false, onClick = viewModel::signInReadOnly)
-        }
+        Continue(enabled = !state.busy && secret.text.isNotBlank(), busy = state.busy, onClick = onImport)
+    }
+}
+
+@Composable
+private fun BunkerWay(
+    state: OnboardingState,
+    address: TextFieldState,
+    onToggle: () -> Unit,
+    onConnect: () -> Unit,
+) {
+    Choice(
+        icon = Icons.Outlined.Cloud,
+        label = stringResource(R.string.onboarding_bunker),
+        open = state.mode == OnboardingMode.Bunker,
+        onClick = onToggle,
+    ) {
+        Hint(stringResource(R.string.onboarding_bunker_hint))
+        Field(
+            address,
+            stringResource(R.string.onboarding_bunker_label),
+            error = state.importError?.let { importErrorText(it) },
+            onGo = onConnect,
+        )
+        Continue(enabled = !state.busy && address.text.isNotBlank(), busy = state.busy, onClick = onConnect)
+    }
+}
+
+@Composable
+private fun ReadOnlyWay(
+    state: OnboardingState,
+    npub: TextFieldState,
+    onToggle: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    Choice(
+        icon = Icons.Outlined.Visibility,
+        label = stringResource(R.string.onboarding_read_only),
+        open = state.mode == OnboardingMode.ReadOnly,
+        onClick = onToggle,
+    ) {
+        Field(
+            npub,
+            stringResource(R.string.onboarding_npub_label),
+            error = if (state.npubError) stringResource(R.string.onboarding_npub_error) else null,
+            onGo = onContinue,
+        )
+        Continue(enabled = npub.text.isNotBlank(), busy = false, onClick = onContinue)
     }
 }
 
@@ -208,6 +352,7 @@ private fun importErrorText(error: ImportError): String =
             ImportError.WrongPassword -> R.string.onboarding_import_wrong_password
             ImportError.NotABunker -> R.string.onboarding_bunker_invalid
             ImportError.BunkerRefused -> R.string.onboarding_bunker_refused
+            ImportError.OtherAccount -> R.string.onboarding_other_account
         },
     )
 

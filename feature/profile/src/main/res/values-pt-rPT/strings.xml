@@ -8,9 +8,9 @@
     <string name="read_only_badge">Só leitura</string>
     <string name="follow">Seguir</string>
     <string name="following">A seguir</string>
-    <string name="follow_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para seguir pessoas.</string>
+    <string name="follow_read_only">Esta conta é só de leitura. Para seguir pessoas, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="follow_queued">Nenhum relay respondeu. A alteração ficou em fila e será reenviada.</string>
-    <string name="follow_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="follow_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
     <string name="key_title">A sua chave</string>
     <string name="key_button">Chave e cópia de segurança</string>
     <string name="key_intro">A sua chave privada está neste telemóvel, encriptada pelo Android. Se perder o telemóvel sem cópia de segurança, a conta perde-se para sempre.</string>
@@ -24,7 +24,7 @@
     <string name="key_copy">Copiar</string>
     <string name="key_copied">Copiado. O Android limpa a área de transferência passado algum tempo; cole-a já num sítio seguro.</string>
     <string name="key_move_title">Passar para uma app de assinatura</string>
-    <string name="key_move_explain">No Amber, escolha importar uma chave e cole-a. Depois termine aqui a sessão e inicie-a de novo com \"Iniciar sessão com uma app de assinatura\".</string>
+    <string name="key_move_explain">Importe a chave na app de assinatura (no Amber: importar uma chave e colá-la). Depois, nas Definições, escolha Mudar a forma de assinar e a app de assinatura: a cópia daqui é eliminada assim que ela responder com esta chave.</string>
     <string name="key_reveal">Mostrar nsec</string>
     <string name="key_reveal_confirm_title">Mostrar a sua chave privada?</string>
     <string name="key_reveal_confirm">Quem a vir controla a sua conta. Confirme que ninguém está a olhar para o ecrã.</string>
@@ -42,7 +42,7 @@
     <string name="edit_profile_subtitle">Público: qualquer pessoa no Nostr o pode ver</string>
     <string name="edit_profile_save">Guardar</string>
     <string name="edit_profile_saved">Perfil guardado.</string>
-    <string name="edit_profile_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para editar o perfil.</string>
+    <string name="edit_profile_read_only">Esta conta é só de leitura. Para editar o perfil, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="edit_profile_fresh">Nenhum dos seus relays tinha um perfil desta conta, por isso este começa vazio.</string>
     <string name="edit_profile_display_name">Nome a apresentar</string>
     <string name="edit_profile_name">Nome de utilizador</string>
@@ -129,4 +129,15 @@
     <string name="settings_language_hint">O Sigil fala inglês e português (Portugal)</string>
     <string name="more">Mais</string>
     <string name="muted_private">Privado</string>
+    <string name="settings_signing">Assinatura</string>
+    <string name="settings_signing_external">Assina com %1$s, uma app de assinatura que guarda a chave.</string>
+    <string name="settings_signing_local">Assina com uma chave que o Sigil guarda neste telemóvel, encriptada pelo Android.</string>
+    <string name="settings_signing_bunker">Assina com um assinante remoto (NIP-46) que guarda a chave.</string>
+    <string name="settings_signing_read_only">Só leitura: aqui só está a chave pública, por isso nada pode ser assinado.</string>
+    <string name="settings_signer_permissions_hint">Se %1$s continua a perguntar, deixe-o permitir de uma vez tudo o que o Sigil assina.</string>
+    <string name="settings_signer_permissions">Pedir de novo todas as permissões</string>
+    <string name="settings_signer_permissions_sent">A lista completa do Sigil foi enviada para %1$s. O que permitiu lá não volta a ser perguntado.</string>
+    <string name="settings_signer_permissions_other">%1$s respondeu com outra conta, por isso nada mudou.</string>
+    <string name="settings_change_signer">Mudar a forma de assinar</string>
+    <string name="settings_add_key">Adicionar a chave desta conta</string>
 </resources>

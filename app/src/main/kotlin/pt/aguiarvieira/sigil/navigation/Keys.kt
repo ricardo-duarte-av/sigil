@@ -62,3 +62,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class SettingsKey(
     val walletUri: String? = null,
 ) : NavKey
+
+/** Changing how the signed-in account signs (or adding a key to a read-only one). */
+@Serializable data object ChangeSignerKey : NavKey

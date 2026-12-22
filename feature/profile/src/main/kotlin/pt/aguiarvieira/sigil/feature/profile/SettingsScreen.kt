@@ -1,9 +1,13 @@
 package pt.aguiarvieira.sigil.feature.profile
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings.ACTION_APP_LOCALE_SETTINGS
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +43,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -50,18 +55,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.sigil.core.data.account.Account
+import pt.aguiarvieira.sigil.core.data.account.Nip55
+import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.data.settings.MediaLoading
 import pt.aguiarvieira.sigil.core.data.settings.SettingsValues
 import pt.aguiarvieira.sigil.core.data.settings.ThemeMode
 
 /**
- * App settings: appearance, media, zaps (default amount and the Wallet Connect wallet), and
+ * App settings: how the account signs, appearance, media, zaps (default amount and the Wallet Connect wallet), and
  * notifications. [walletUri] is a `nostr+walletconnect://` URI a wallet app handed over.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
+    onChangeSigner: () -> Unit,
     modifier: Modifier = Modifier,
     walletUri: String? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -95,6 +104,14 @@ fun SettingsRoute(
                         padding.calculateBottomPadding() + 32.dp
                 ),
         ) {
+            item(key = "signing") {
+                Signing(
+                    state.account,
+                    state.permissions,
+                    onPermissionsAnswer = viewModel::onPermissionsAnswer,
+                    onChangeSigner = onChangeSigner,
+                )
+            }
             item(key = "appearance") { Appearance(values, update) }
             item(key = "media") { Media(values, update) }
             item(key = "zaps") {
@@ -169,6 +186,103 @@ private fun <T> Choice(
         }
     }
 }
+
+/**
+ * How the account signs, and changing it. A signer-app account can ask its app again for every
+ * permission Sigil needs ([SignerPermissions]), so the app stops prompting for each new kind.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Signing(
+    account: Account?,
+    permissions: PermissionsAnswer?,
+    onPermissionsAnswer: (String?) -> Unit,
+    onChangeSigner: () -> Unit,
+) {
+    val signer = account?.signer ?: return
+    val context = LocalContext.current
+    val app = (signer as? Signer.External)?.let { remember(it.packageName) { appLabel(context, it.packageName) } }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            onPermissionsAnswer(
+                if (result.resultCode ==
+                    Activity.RESULT_OK
+                ) {
+                    Nip55.parseResult(result.data)?.first
+                } else {
+                    null
+                }
+            )
+        }
+    Column {
+        Section(stringResource(R.string.settings_signing))
+        Text(
+            when (signer) {
+                is Signer.External -> stringResource(R.string.settings_signing_external, app.orEmpty())
+                Signer.Local -> stringResource(R.string.settings_signing_local)
+                is Signer.Bunker -> stringResource(R.string.settings_signing_bunker)
+                Signer.ReadOnly -> stringResource(R.string.settings_signing_read_only)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (signer is Signer.External) {
+                Text(
+                    stringResource(R.string.settings_signer_permissions_hint, app.orEmpty()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FilledTonalButton(
+                    onClick = { runCatching { launcher.launch(Nip55.getPublicKeyIntent(signer.packageName)) } },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(R.string.settings_signer_permissions))
+                }
+                permissions?.let { answer ->
+                    Text(
+                        when (answer) {
+                            PermissionsAnswer.Sent -> {
+                                stringResource(R.string.settings_signer_permissions_sent, app.orEmpty())
+                            }
+
+                            PermissionsAnswer.OtherAccount -> {
+                                stringResource(R.string.settings_signer_permissions_other, app.orEmpty())
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color =
+                            if (answer == PermissionsAnswer.Sent) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                    )
+                }
+            }
+            OutlinedButton(onClick = onChangeSigner, shapes = ButtonDefaults.shapes()) {
+                Text(
+                    stringResource(
+                        if (signer == Signer.ReadOnly) R.string.settings_add_key else R.string.settings_change_signer,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** A signer app's name, or its package when it has none to show. */
+private fun appLabel(
+    context: Context,
+    packageName: String,
+): String =
+    runCatching {
+        val manager = context.packageManager
+        manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+    }.getOrDefault(packageName)
 
 @Composable
 private fun Appearance(

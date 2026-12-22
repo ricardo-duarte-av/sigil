@@ -3,8 +3,8 @@
     <string name="onboarding_title">Sigil</string>
     <string name="onboarding_tagline">Your corner of Nostr, with a shape of its own.</string>
     <string name="onboarding_signer">Sign in with a signer app</string>
-    <string name="onboarding_signer_hint">Your key stays in the signer app (e.g. Amber). Sigil never sees it.</string>
-    <string name="onboarding_no_signer">No signer app found. Install Amber to sign in and post; you can still browse read-only.</string>
+    <string name="onboarding_signer_hint">The key stays in the signer app (Amber or another), and Sigil asks it to sign. Sigil never sees the key.</string>
+    <string name="onboarding_no_signer">No signer app on this phone, and you don\'t need one: Sigil can keep your key itself, or use a remote signer. You can move to a signer app later in Settings.</string>
     <string name="onboarding_read_only">Browse with a public key</string>
     <string name="onboarding_npub_label">npub or hex public key</string>
     <string name="onboarding_npub_error">That isn\'t a public key. Private keys (nsec) are never accepted here.</string>
@@ -12,7 +12,7 @@
     <string name="onboarding_signer_failed">The signer app didn\'t return a key.</string>
     <string name="onboarding_create">Create a new account</string>
     <string name="onboarding_import">Use an existing key</string>
-    <string name="onboarding_local_warning">The key will be kept on this phone, encrypted by Android. A signer app such as Amber keeps it safer, and you can move it there later.</string>
+    <string name="onboarding_local_warning">Sigil keeps the key on this phone, encrypted by Android, and signs without asking. A signer app keeps it apart from Sigil instead; you can move it there later in Settings.</string>
     <string name="onboarding_name_label">Your name</string>
     <string name="onboarding_secret_label">nsec, ncryptsec or hex private key</string>
     <string name="onboarding_password_label">ncryptsec password</string>
@@ -24,4 +24,10 @@
     <string name="onboarding_bunker_label">bunker://…</string>
     <string name="onboarding_bunker_invalid">That isn\'t a bunker:// address with a relay.</string>
     <string name="onboarding_bunker_refused">The remote signer didn\'t answer or refused the connection.</string>
+    <string name="onboarding_choose">Choose where your key lives. Every way works with all of Sigil, and you can change it later.</string>
+    <string name="onboarding_change_title">Change how you sign</string>
+    <string name="onboarding_change_explain">Same account: your notes, messages and settings stay. The new way has to hold this account\'s key.</string>
+    <string name="onboarding_change_local_key">Once the new way answers with this key, the copy Sigil keeps is deleted from this phone.</string>
+    <string name="onboarding_other_account">That\'s a different account. Use this account\'s own key.</string>
+    <string name="onboarding_back">Back</string>
 </resources>

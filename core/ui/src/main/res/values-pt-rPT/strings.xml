@@ -12,9 +12,9 @@
     <string name="action_repost">Partilhar</string>
     <string name="action_quote">Citar</string>
     <string name="action_like">Gosto</string>
-    <string name="message_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para publicar e reagir.</string>
+    <string name="message_read_only">Esta conta é só de leitura. Para publicar e reagir, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="message_queued">Nenhum relay respondeu. Ficou em fila e será reenviado.</string>
-    <string name="message_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="message_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
     <string name="message_reposted">Partilhada</string>
     <string name="content_warning">Aviso de conteúdo</string>
     <string name="content_warning_reason">Aviso de conteúdo: %1$s</string>

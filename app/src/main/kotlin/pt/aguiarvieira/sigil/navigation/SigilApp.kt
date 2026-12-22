@@ -67,6 +67,7 @@ import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
 import pt.aguiarvieira.sigil.feature.messages.InboxRoute
 import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
+import pt.aguiarvieira.sigil.feature.onboarding.OnboardingRoute
 import pt.aguiarvieira.sigil.feature.profile.BookmarksRoute
 import pt.aguiarvieira.sigil.feature.profile.EditProfileRoute
 import pt.aguiarvieira.sigil.feature.profile.FollowsRoute
@@ -381,7 +382,14 @@ private fun Shell(
                             onQuote = quote,
                         )
                     }
-                    entry<SettingsKey> { key -> SettingsRoute(onBack = back, walletUri = key.walletUri) }
+                    entry<SettingsKey> { key ->
+                        SettingsRoute(
+                            onBack = back,
+                            onChangeSigner = { backStack.add(ChangeSignerKey) },
+                            walletUri = key.walletUri,
+                        )
+                    }
+                    entry<ChangeSignerKey> { OnboardingRoute(changeSigner = true, onBack = back) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(
                             replyTo = key.replyTo,

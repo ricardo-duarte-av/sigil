@@ -16,10 +16,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.account.Account
+import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.settings.Settings
 import pt.aguiarvieira.sigil.core.data.settings.SettingsValues
 import pt.aguiarvieira.sigil.core.data.zap.Wallet
 import pt.aguiarvieira.sigil.core.data.zap.WalletInfo
+import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 
 data class SettingsState(
@@ -27,7 +30,13 @@ data class SettingsState(
     val wallet: WalletInfo? = null,
     /** The pasted wallet URI wasn't one. */
     val walletError: Boolean = false,
+    val account: Account? = null,
+    /** How asking the signer app for every permission went; null before asking. */
+    val permissions: PermissionsAnswer? = null,
 )
+
+/** The signer app's answer to "allow everything Sigil does": sent, or it gave another account. */
+enum class PermissionsAnswer { Sent, OtherAccount }
 
 @HiltViewModel
 class SettingsViewModel
@@ -35,6 +44,7 @@ class SettingsViewModel
     constructor(
         private val settings: Settings,
         private val wallet: Wallet,
+        accounts: AccountStore,
     ) : ViewModel() {
         /** Where a `nostr+walletconnect://` URI is pasted. */
         val walletUri = TextFieldState()

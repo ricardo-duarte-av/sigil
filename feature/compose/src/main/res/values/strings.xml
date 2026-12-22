@@ -6,10 +6,10 @@
     <string name="compose_hint">What\'s happening?</string>
     <string name="compose_post">Post</string>
     <string name="compose_close">Close</string>
-    <string name="compose_read_only">This account is read-only. Sign in with a signer app (e.g. Amber) to post.</string>
+    <string name="compose_read_only">This account is read-only. To post, add this account\'s key in Settings, under Change how you sign.</string>
     <string name="compose_posted">Posted to %1$d of %2$d relays</string>
     <string name="compose_queued">No relay answered. Your note is queued and will be retried.</string>
-    <string name="compose_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="compose_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
     <string name="compose_add_media">Add photos or videos</string>
     <string name="compose_upload_failed">Upload failed. %1$s</string>
     <string name="compose_retry">Retry upload</string>

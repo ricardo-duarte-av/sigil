@@ -8,9 +8,9 @@
     <string name="read_only_badge">Read-only</string>
     <string name="follow">Follow</string>
     <string name="following">Following</string>
-    <string name="follow_read_only">This account is read-only. Sign in with a signer app to follow people.</string>
+    <string name="follow_read_only">This account is read-only. To follow people, add this account\'s key in Settings, under Change how you sign.</string>
     <string name="follow_queued">No relay answered. The change is queued and will be retried.</string>
-    <string name="follow_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="follow_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
     <string name="key_title">Your key</string>
     <string name="key_button">Key &amp; backup</string>
     <string name="key_intro">Your private key is on this phone, encrypted by Android. Lose the phone without a backup and the account is gone for good.</string>
@@ -24,7 +24,7 @@
     <string name="key_copy">Copy</string>
     <string name="key_copied">Copied. The clipboard is cleared by Android after a while; paste it somewhere safe now.</string>
     <string name="key_move_title">Move to a signer app</string>
-    <string name="key_move_explain">In Amber, choose to import a key and paste it. Then sign out here and sign in again with "Sign in with a signer app".</string>
+    <string name="key_move_explain">Import the key into the signer app (in Amber: import a key, then paste it). Then, in Settings, choose Change how you sign and pick the signer app: the copy here is deleted once it answers with this key.</string>
     <string name="key_reveal">Show nsec</string>
     <string name="key_reveal_confirm_title">Show your private key?</string>
     <string name="key_reveal_confirm">Anyone who sees it controls your account. Make sure nobody is watching the screen.</string>
@@ -42,7 +42,7 @@
     <string name="edit_profile_subtitle">Public: anyone on Nostr can see it</string>
     <string name="edit_profile_save">Save</string>
     <string name="edit_profile_saved">Profile saved.</string>
-    <string name="edit_profile_read_only">This account is read-only. Sign in with a signer app to edit your profile.</string>
+    <string name="edit_profile_read_only">This account is read-only. To edit your profile, add this account\'s key in Settings, under Change how you sign.</string>
     <string name="edit_profile_fresh">None of your relays had a profile for this account, so this one starts empty.</string>
     <string name="edit_profile_display_name">Display name</string>
     <string name="edit_profile_name">Username</string>
@@ -127,4 +127,15 @@
     <string name="settings_language_hint">Sigil speaks English and Portuguese (Portugal)</string>
     <string name="more">More</string>
     <string name="muted_private">Private</string>
+    <string name="settings_signing">Signing</string>
+    <string name="settings_signing_external">Signs with %1$s, a signer app that keeps the key.</string>
+    <string name="settings_signing_local">Signs with a key Sigil keeps on this phone, encrypted by Android.</string>
+    <string name="settings_signing_bunker">Signs with a remote signer (NIP-46) that keeps the key.</string>
+    <string name="settings_signing_read_only">Read-only: only the public key is here, so nothing can be signed.</string>
+    <string name="settings_signer_permissions_hint">If %1$s keeps asking, let it allow everything Sigil signs in one go.</string>
+    <string name="settings_signer_permissions">Ask for all permissions again</string>
+    <string name="settings_signer_permissions_sent">Sent Sigil\'s full list to %1$s. Whatever you allowed there won\'t be asked again.</string>
+    <string name="settings_signer_permissions_other">%1$s answered with a different account, so nothing changed.</string>
+    <string name="settings_change_signer">Change how you sign</string>
+    <string name="settings_add_key">Add this account\'s key</string>
 </resources>

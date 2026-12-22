@@ -22,7 +22,7 @@
     <string name="hashtag_following">A seguir</string>
     <string name="hashtag_empty">Ainda não há notas com #%1$s nestes relays. Puxe para atualizar.</string>
     <string name="hashtag_followed">A seguir #%1$s. Tem o seu próprio separador no Início.</string>
-    <string name="hashtag_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para seguir hashtags.</string>
+    <string name="hashtag_read_only">Esta conta é só de leitura. Para seguir hashtags, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="hashtag_queued">Nenhum relay respondeu. A alteração ficou em fila e será reenviada.</string>
-    <string name="hashtag_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="hashtag_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
 </resources>

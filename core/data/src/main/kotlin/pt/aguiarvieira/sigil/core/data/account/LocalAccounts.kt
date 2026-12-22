@@ -8,6 +8,7 @@ import com.vitorpamplona.quartz.nip19Bech32.toNsec
 import com.vitorpamplona.quartz.nip49PrivKeyEnc.Nip49
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
 import pt.aguiarvieira.sigil.core.data.zap.Wallet
@@ -17,7 +18,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Why a key couldn't be imported. */
-enum class ImportError { NotAKey, NeedsPassword, WrongPassword, NotABunker, BunkerRefused }
+enum class ImportError {
+    NotAKey,
+    NeedsPassword,
+    WrongPassword,
+    NotABunker,
+    BunkerRefused,
+
+    /** Changing how an account signs: the new signer holds a different key. */
+    OtherAccount,
+}
 
 /**
  * The opt-in built-in key's lifecycle: create or import it, back it up (NIP-49 `ncryptsec`, or the
@@ -43,11 +53,13 @@ class LocalAccounts
 
         /**
          * Imports an nsec, a hex private key, or an `ncryptsec` (which needs [password]).
-         * Returns the account's key, or why it failed.
+         * Returns the account's key, or why it failed. With [expected], only that account's key is
+         * taken (changing how the signed-in account signs).
          */
         suspend fun import(
             input: String,
             password: String? = null,
+            expected: PublicKey? = null,
         ): Result<PublicKey> {
             val text = input.trim()
             val hex =
@@ -62,6 +74,10 @@ class LocalAccounts
             val privateKey = hex.hexToByteArray()
             val pair = KeyPair(privKey = privateKey)
             val key = PublicKey.parse(pair.pubKey.toHexKey()) ?: return failure(ImportError.NotAKey)
+            if (expected != null && key != expected) {
+                privateKey.fill(0)
+                return failure(ImportError.OtherAccount)
+            }
             return Result.success(signInWith(privateKey, key))
         }
 
@@ -78,10 +94,14 @@ class LocalAccounts
 
         /**
          * Logs in through a NIP-46 bunker: a fresh client key, `connect` (with the address's secret)
-         * and `get_public_key`. The bunker may first ask the user to approve on a web page.
+         * and `get_public_key`. The bunker may first ask the user to approve on a web page. With
+         * [expected], only a bunker holding that account's key is taken.
          */
         @Suppress("TooGenericExceptionCaught") // Unreachable relays, timeouts, refusals: all mean "no login".
-        suspend fun connectBunker(address: String): Result<PublicKey> {
+        suspend fun connectBunker(
+            address: String,
+            expected: PublicKey? = null,
+        ): Result<PublicKey> {
             val uri = BunkerUri.parse(address) ?: return failure(ImportError.NotABunker)
             val client = checkNotNull(KeyPair().privKey)
             try {
@@ -93,19 +113,32 @@ class LocalAccounts
             val signer = signers.bunkerSigner(remote, remote, uri.relays)
             val user =
                 try {
-                    signer.call("connect", remote, uri.secret.orEmpty(), BUNKER_PERMISSIONS)
+                    signer.call("connect", remote, uri.secret.orEmpty(), SignerPermissions.nip46)
                     PublicKey.parse(signer.call("get_public_key"))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     null
                 }
-            if (user == null) {
+            if (user == null || (expected != null && user != expected)) {
                 store.delete(KeySlot.BunkerClient)
-                return failure(ImportError.BunkerRefused)
+                return failure(if (user == null) ImportError.BunkerRefused else ImportError.OtherAccount)
             }
-            accounts.signIn(Account(user, Signer.Bunker(remote, uri.relays.map { it.value })))
+            signIn(Account(user, Signer.Bunker(remote, uri.relays.map { it.value })))
             return Result.success(user)
+        }
+
+        /**
+         * Signs [account] in. When it's the signed-in account with another signer, everything Sigil
+         * keeps for it stays, and the key it no longer uses is deleted: the built-in key once a
+         * signer app or bunker holds it (it answered with the same key), or the bunker's client key.
+         */
+        suspend fun signIn(account: Account) {
+            val previous = accounts.account.first()
+            accounts.signIn(account)
+            if (previous?.key != account.key) return
+            if (previous.signer == Signer.Local && account.signer != Signer.Local) store.delete()
+            if (previous.signer is Signer.Bunker && account.signer !is Signer.Bunker) store.delete(KeySlot.BunkerClient)
         }
 
         /** Signs out of a signer-app, bunker or read-only account (the bunker client key goes too). */
@@ -139,7 +172,7 @@ class LocalAccounts
             } finally {
                 privateKey.fill(0)
             }
-            accounts.signIn(Account(key, Signer.Local))
+            signIn(Account(key, Signer.Local))
             return key
         }
 
@@ -147,11 +180,6 @@ class LocalAccounts
 
         private companion object {
             const val NCRYPTSEC = "ncryptsec1"
-
-            /** What Sigil signs and encrypts, asked for up front so the bunker can remember the choice. */
-            const val BUNKER_PERMISSIONS =
-                "sign_event:0,sign_event:1,sign_event:3,sign_event:6,sign_event:7," +
-                    "sign_event:10002,sign_event:22242,nip44_encrypt,nip44_decrypt"
         }
     }
 

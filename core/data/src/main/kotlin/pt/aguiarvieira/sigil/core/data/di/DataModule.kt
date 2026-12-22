@@ -49,5 +49,7 @@ object DataModule {
         }
 
     private const val MILLIS = 1000L
-    private const val KIND_RELAY_AUTH = 22242
+
+    /** NIP-42 relay authentication. */
+    const val KIND_RELAY_AUTH = 22242
 }

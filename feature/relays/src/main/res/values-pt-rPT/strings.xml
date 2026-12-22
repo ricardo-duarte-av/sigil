@@ -14,9 +14,9 @@
     <string name="relays_suggested">Sugestões</string>
     <string name="relays_save">Guardar</string>
     <string name="relays_saved">Lista de relays publicada em %1$d de %2$d relays</string>
-    <string name="relays_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para editar a lista de relays.</string>
+    <string name="relays_read_only">Esta conta é só de leitura. Para editar a lista de relays, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="relays_queued">Nenhum relay respondeu. A lista ficou em fila e será reenviada.</string>
-    <string name="relays_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="relays_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
     <string name="relay_status_connected">Ligado</string>
     <string name="relay_status_connecting">A ligar</string>
     <string name="relay_status_waiting">Inacessível, a tentar de novo</string>

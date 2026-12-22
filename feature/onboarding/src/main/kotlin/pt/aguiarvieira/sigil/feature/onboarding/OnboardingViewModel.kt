@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,6 +33,10 @@ data class OnboardingState(
     val signerFailed: Boolean = false,
     val importError: ImportError? = null,
     val busy: Boolean = false,
+    /** Changing how this signed-in account signs (same key, data kept), rather than signing in. */
+    val changing: Account? = null,
+    /** The change went through. */
+    val changed: Boolean = false,
 )
 
 @HiltViewModel
@@ -71,6 +76,16 @@ class OnboardingViewModel
             }
         }
 
+        /** Switches to changing how the signed-in account signs: every way in must give its key. */
+        fun beginChange() {
+            viewModelScope.launch {
+                val current = accounts.account.first() ?: return@launch
+                _state.update { it.copy(changing = current) }
+            }
+        }
+
+        private val expected: PublicKey? get() = _state.value.changing?.key
+
         /** Opens [mode]'s form, or closes it when it is already open. */
         fun open(mode: OnboardingMode) =
             _state.update { it.copy(mode = if (it.mode == mode) OnboardingMode.None else mode) }
@@ -93,7 +108,14 @@ class OnboardingViewModel
                 _state.update { it.copy(signerFailed = true) }
                 return
             }
-            viewModelScope.launch { accounts.signIn(Account(parsed, Signer.External(packageName))) }
+            if (expected != null && parsed != expected) {
+                _state.update { it.copy(signerFailed = false, importError = ImportError.OtherAccount) }
+                return
+            }
+            viewModelScope.launch {
+                localAccounts.signIn(Account(parsed, Signer.External(packageName)))
+                _state.update { it.copy(changed = it.changing != null) }
+            }
         }
 
         /**
@@ -118,9 +140,8 @@ class OnboardingViewModel
             if (_state.value.busy) return
             _state.update { it.copy(busy = true) }
             viewModelScope.launch {
-                val result = localAccounts.connectBunker(bunker.text.toString())
-                val error = (result.exceptionOrNull() as? ImportException)?.error
-                _state.update { it.copy(busy = false, importError = error) }
+                val result = localAccounts.connectBunker(bunker.text.toString(), expected)
+                finish(result)
             }
         }
 
@@ -128,9 +149,15 @@ class OnboardingViewModel
             if (_state.value.busy) return
             _state.update { it.copy(busy = true) }
             viewModelScope.launch {
-                val result = localAccounts.import(secret.text.toString(), password.text.toString())
-                val error = (result.exceptionOrNull() as? ImportException)?.error
-                _state.update { it.copy(busy = false, importError = error) }
+                val result = localAccounts.import(secret.text.toString(), password.text.toString(), expected)
+                finish(result)
+            }
+        }
+
+        private fun finish(result: Result<PublicKey>) {
+            val error = (result.exceptionOrNull() as? ImportException)?.error
+            _state.update {
+                it.copy(busy = false, importError = error, changed = it.changing != null && result.isSuccess)
             }
         }
     }

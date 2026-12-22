@@ -3,8 +3,8 @@
     <string name="onboarding_title">Sigil</string>
     <string name="onboarding_tagline">O seu canto do Nostr, com uma forma só sua.</string>
     <string name="onboarding_signer">Iniciar sessão com uma app de assinatura</string>
-    <string name="onboarding_signer_hint">A sua chave fica na app de assinatura (por exemplo, o Amber). O Sigil nunca a vê.</string>
-    <string name="onboarding_no_signer">Não foi encontrada nenhuma app de assinatura. Instale o Amber para iniciar sessão e publicar; pode sempre navegar só em leitura.</string>
+    <string name="onboarding_signer_hint">A chave fica na app de assinatura (o Amber ou outra), e o Sigil pede-lhe que assine. O Sigil nunca vê a chave.</string>
+    <string name="onboarding_no_signer">Não há nenhuma app de assinatura neste telemóvel, e não precisa de uma: o Sigil pode guardar a sua chave, ou usar um assinante remoto. Pode passar para uma app de assinatura mais tarde, nas Definições.</string>
     <string name="onboarding_read_only">Navegar com uma chave pública</string>
     <string name="onboarding_npub_label">npub ou chave pública em hex</string>
     <string name="onboarding_npub_error">Isso não é uma chave pública. Chaves privadas (nsec) nunca são aceites aqui.</string>
@@ -12,7 +12,7 @@
     <string name="onboarding_signer_failed">A app de assinatura não devolveu nenhuma chave.</string>
     <string name="onboarding_create">Criar uma conta nova</string>
     <string name="onboarding_import">Usar uma chave existente</string>
-    <string name="onboarding_local_warning">A chave fica guardada neste telemóvel, encriptada pelo Android. Uma app de assinatura como o Amber guarda-a com mais segurança, e pode passá-la para lá mais tarde.</string>
+    <string name="onboarding_local_warning">O Sigil guarda a chave neste telemóvel, encriptada pelo Android, e assina sem perguntar. Uma app de assinatura mantém-na separada do Sigil; pode passá-la para lá mais tarde, nas Definições.</string>
     <string name="onboarding_name_label">O seu nome</string>
     <string name="onboarding_secret_label">nsec, ncryptsec ou chave privada em hex</string>
     <string name="onboarding_password_label">Palavra-passe do ncryptsec</string>
@@ -24,4 +24,10 @@
     <string name="onboarding_bunker_label">bunker://…</string>
     <string name="onboarding_bunker_invalid">Isso não é um endereço bunker:// com um relay.</string>
     <string name="onboarding_bunker_refused">O assinante remoto não respondeu ou recusou a ligação.</string>
+    <string name="onboarding_choose">Escolha onde fica a sua chave. Todas as opções funcionam com todo o Sigil, e pode mudar mais tarde.</string>
+    <string name="onboarding_change_title">Mudar a forma de assinar</string>
+    <string name="onboarding_change_explain">A mesma conta: as suas notas, mensagens e definições ficam. A nova forma tem de ter a chave desta conta.</string>
+    <string name="onboarding_change_local_key">Assim que a nova forma responder com esta chave, a cópia que o Sigil guarda é eliminada deste telemóvel.</string>
+    <string name="onboarding_other_account">Essa é outra conta. Use a chave desta conta.</string>
+    <string name="onboarding_back">Voltar</string>
 </resources>
