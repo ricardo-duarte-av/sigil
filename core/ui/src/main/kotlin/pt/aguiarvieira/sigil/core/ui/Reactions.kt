@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +72,7 @@ internal fun ReactionSheet(
     var custom by remember { mutableStateOf<List<CustomEmoji>?>(null) }
     val load by rememberUpdatedState(loadCustom)
     LaunchedEffect(Unit) { custom = load() }
-    var typed by rememberSaveable { mutableStateOf("") }
+    val typed = rememberTextFieldState()
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -83,17 +85,23 @@ internal fun ReactionSheet(
                 EmojiGrid(emoji.map(Reaction::custom), onPick)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val send = { typed.trim().takeIf { it.isNotEmpty() && it != "+" }?.let { onPick(Reaction(it)) } }
+                val send = {
+                    typed.text
+                        .toString()
+                        .trim()
+                        .takeIf { it.isNotEmpty() && it != "+" }
+                        ?.let { onPick(Reaction(it)) }
+                }
                 OutlinedTextField(
-                    value = typed,
-                    onValueChange = { if (it.length <= MAX_TYPED) typed = it },
+                    state = typed,
                     modifier = Modifier.weight(1f),
                     label = { Text(stringResource(R.string.reaction_other)) },
-                    singleLine = true,
+                    inputTransformation = InputTransformation.maxLength(MAX_TYPED),
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { send() }),
+                    onKeyboardAction = { send() },
                 )
-                TextButton(onClick = { send() }, enabled = typed.isNotBlank()) {
+                TextButton(onClick = { send() }, enabled = typed.text.isNotBlank()) {
                     Text(stringResource(R.string.reaction_send))
                 }
             }
