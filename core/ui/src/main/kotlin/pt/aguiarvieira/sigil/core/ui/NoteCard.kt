@@ -67,15 +67,21 @@ fun NoteCard(
                 )
             } else {
                 Byline(shown, onOpenProfile, avatarSize = if (emphasized) 52.dp else 44.dp, emphasized = emphasized)
-                NoteContent(
-                    content = shown.content,
-                    onOpenProfile = onOpenProfile,
-                    onOpenNote = onOpenNote,
-                    style = with(MaterialTheme.typography) { if (emphasized) bodyLargeEmphasized else bodyLarge },
-                    maxLines = if (emphasized) Int.MAX_VALUE else COLLAPSED_LINES,
-                    media = shown.media,
-                    contentWarning = shown.contentWarning,
-                )
+                val highlight = shown.highlight
+                if (highlight != null) {
+                    HighlightView(shown, highlight, onOpenNote, onOpenProfile, expanded = emphasized)
+                } else {
+                    NoteContent(
+                        content = shown.content,
+                        onOpenProfile = onOpenProfile,
+                        onOpenNote = onOpenNote,
+                        style = with(MaterialTheme.typography) { if (emphasized) bodyLargeEmphasized else bodyLarge },
+                        maxLines = if (emphasized) Int.MAX_VALUE else COLLAPSED_LINES,
+                        media = shown.media,
+                        contentWarning = shown.contentWarning,
+                    )
+                }
+                if (shown.poll != null) PollView(shown)
                 if (emphasized) ReactionTallies(shown.id)
             }
             Footer(shown, interactions)

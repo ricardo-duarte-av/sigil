@@ -1,5 +1,8 @@
 package pt.aguiarvieira.sigil.core.data
 
+import pt.aguiarvieira.sigil.core.data.poll.Highlight
+import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
+import pt.aguiarvieira.sigil.core.data.poll.Poll
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.database.NoteRow
 import pt.aguiarvieira.sigil.core.database.ProfileEntity
@@ -25,6 +28,10 @@ data class Note(
     val media: Map<String, MediaMeta> = emptyMap(),
     /** NIP-36: null for none, else the reason ("" when the author gave none). */
     val contentWarning: String? = null,
+    /** A NIP-88 poll's choices, when the note is one. */
+    val poll: Poll? = null,
+    /** Where a NIP-84 highlight came from, when the note is one. */
+    val highlight: Highlight? = null,
 )
 
 /** One relay of a NIP-65 list, and what the account uses it for. */
@@ -114,6 +121,8 @@ internal fun NoteRow.toNote(): Note? {
         reposted = repostedNote(),
         media = NoteMedia.imeta(tagList),
         contentWarning = NoteMedia.contentWarning(tagList),
+        poll = if (kind == NoteKinds.KIND_POLL) NoteKinds.poll(tagList) else null,
+        highlight = if (kind == NoteKinds.KIND_HIGHLIGHT) NoteKinds.highlight(tagList) else null,
     )
 }
 

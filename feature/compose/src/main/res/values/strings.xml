@@ -21,4 +21,8 @@
     <string name="compose_alt_hint">Alt text is read aloud to people who can\'t see the picture.</string>
     <string name="compose_alt_save">Save</string>
     <string name="compose_alt_cancel">Cancel</string>
+    <string name="compose_poll">Poll</string>
+    <string name="compose_poll_option">Choice %1$d</string>
+    <string name="compose_poll_add">Add a choice</string>
+    <string name="compose_poll_multiple">More than one answer</string>
 </resources>

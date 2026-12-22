@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,17 +19,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Poll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -36,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -140,14 +146,14 @@ fun ComposeRoute(
                         onRemove = viewModel::remove,
                         onDescribe = viewModel::describe,
                     )
-                    FilledTonalIconButton(
-                        onClick = {
+                    Tools(
+                        poll = viewModel.pollOptions.isNotEmpty(),
+                        canPoll = replyTo == null,
+                        onPickMedia = {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.compose_add_media))
-                    }
+                        onTogglePoll = viewModel::togglePoll,
+                    )
                 }
             }
         },
@@ -172,8 +178,7 @@ fun ComposeRoute(
                 actions = {
                     Button(
                         onClick = viewModel::post,
-                        enabled =
-                            state.canWrite && !state.sending && !state.uploading && viewModel.text.text.isNotBlank(),
+                        enabled = state.canWrite && !state.sending && !state.uploading && viewModel.hasContent,
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
@@ -223,6 +228,82 @@ fun ComposeRoute(
                     ),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
+            if (viewModel.pollOptions.isNotEmpty()) {
+                PollEditor(
+                    options = viewModel.pollOptions,
+                    multiple = viewModel.pollMultiple,
+                    onMultiple = { viewModel.pollMultiple = it },
+                    onAdd = viewModel::addPollOption,
+                    onRemove = viewModel::removePollOption,
+                )
+            }
+        }
+    }
+}
+
+/** Add media; make the note a poll (new notes only). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Tools(
+    poll: Boolean,
+    canPoll: Boolean,
+    onPickMedia: () -> Unit,
+    onTogglePoll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalIconButton(onClick = onPickMedia, shapes = IconButtonDefaults.shapes()) {
+            Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.compose_add_media))
+        }
+        if (canPoll) {
+            FilledTonalIconToggleButton(
+                checked = poll,
+                onCheckedChange = { onTogglePoll() },
+                shapes = IconButtonDefaults.toggleableShapes(),
+            ) {
+                Icon(Icons.Outlined.Poll, stringResource(R.string.compose_poll))
+            }
+        }
+    }
+}
+
+/** A poll's choices (two to ten), and whether more than one can be picked. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PollEditor(
+    options: List<TextFieldState>,
+    multiple: Boolean,
+    onMultiple: (Boolean) -> Unit,
+    onAdd: () -> Unit,
+    onRemove: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { index, option ->
+            OutlinedTextField(
+                state = option,
+                label = { Text(stringResource(R.string.compose_poll_option, index + 1)) },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                trailingIcon =
+                    if (options.size > 2) {
+                        {
+                            IconButton(onClick = { onRemove(index) }) {
+                                Icon(Icons.Filled.Close, stringResource(R.string.compose_remove))
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onAdd, enabled = options.size < MAX_OPTIONS) {
+                Text(stringResource(R.string.compose_poll_add))
+            }
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.compose_poll_multiple), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = multiple, onCheckedChange = onMultiple, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -363,3 +444,5 @@ private val LOADING_SIZE = 24.dp
 private val THUMB_SIZE = 72.dp
 private val REMOVE_SIZE = 28.dp
 private const val MAX_PICK = 8
+
+private const val MAX_OPTIONS = 10

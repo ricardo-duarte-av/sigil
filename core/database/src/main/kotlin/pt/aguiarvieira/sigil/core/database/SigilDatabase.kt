@@ -29,8 +29,9 @@ import kotlinx.coroutines.Dispatchers
         BookmarkListEntity::class,
         ArticleEntity::class,
         PeopleListEntity::class,
+        PollVoteEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -165,5 +166,18 @@ internal val MIGRATION_10_11 =
                 """.trimIndent(),
             )
             connection.execSQL("CREATE INDEX IF NOT EXISTS `index_people_lists_pubkey` ON `people_lists` (`pubkey`)")
+        }
+    }
+
+/** NIP-88 poll responses. */
+internal val MIGRATION_11_12 =
+    object : Migration(11, 12) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `poll_votes` (`pollId` TEXT NOT NULL, `pubkey` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL, `options` TEXT NOT NULL, PRIMARY KEY(`pollId`, `pubkey`))
+                """.trimIndent(),
+            )
         }
     }

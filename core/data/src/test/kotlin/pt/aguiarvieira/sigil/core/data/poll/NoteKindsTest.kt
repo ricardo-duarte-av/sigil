@@ -1,0 +1,46 @@
+package pt.aguiarvieira.sigil.core.data.poll
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NoteKindsTest {
+    @Test
+    fun `a poll needs two options`() {
+        assertNull(NoteKinds.poll(listOf(listOf("option", "a", "Yes"))))
+        val poll =
+            NoteKinds.poll(
+                listOf(
+                    listOf("option", "a", "Yes"),
+                    listOf("option", "b", "No"),
+                    listOf("option", "a", "Duplicate"),
+                    listOf("polltype", "multiplechoice"),
+                    listOf("endsAt", "1700000000"),
+                    listOf("relay", "wss://relay.example"),
+                ),
+            )!!
+        assertEquals(listOf(PollOption("a", "Yes"), PollOption("b", "No")), poll.options)
+        assertTrue(poll.multiple)
+        assertEquals(1_700_000_000L, poll.endsAt)
+        assertEquals(listOf("wss://relay.example"), poll.relays)
+    }
+
+    @Test
+    fun `a single choice response counts its first pick only`() {
+        val tags = listOf(listOf("e", "x"), listOf("response", "b"), listOf("response", "a"))
+        assertEquals(listOf("b"), NoteKinds.responses(tags, multiple = false))
+        assertEquals(listOf("b", "a"), NoteKinds.responses(tags, multiple = true))
+    }
+
+    @Test
+    fun `a highlight names its source`() {
+        val highlight =
+            NoteKinds.highlight(
+                listOf(listOf("r", "https://example.com/post"), listOf("comment", "So true"), listOf("e", "")),
+            )
+        assertEquals("https://example.com/post", highlight.url)
+        assertEquals("So true", highlight.comment)
+        assertNull(highlight.eventId)
+    }
+}

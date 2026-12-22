@@ -1,0 +1,71 @@
+package pt.aguiarvieira.sigil.core.data.poll
+
+/** One choice of a poll. */
+data class PollOption(
+    val id: String,
+    val label: String,
+)
+
+/** A NIP-88 poll (kind 1068): the note's content is the question. */
+data class Poll(
+    val options: List<PollOption>,
+    val multiple: Boolean,
+    /** When voting closes (epoch seconds), if it does. */
+    val endsAt: Long?,
+    /** Where the votes go and are read from. */
+    val relays: List<String>,
+)
+
+/** A NIP-84 highlight (kind 9802): the note's content is the passage. */
+data class Highlight(
+    /** A web page it came from (`r`), if any. */
+    val url: String?,
+    /** A note (`e`) or article (`a`, "30023:<pubkey>:<d>") it came from, if any. */
+    val eventId: String?,
+    val address: String?,
+    /** The highlighter's own words about it, if any. */
+    val comment: String?,
+)
+
+/** Kinds beyond plain notes that feeds show: polls and highlights. */
+object NoteKinds {
+    const val KIND_POLL = 1068
+    const val KIND_POLL_RESPONSE = 1018
+    const val KIND_HIGHLIGHT = 9802
+    private const val MAX_OPTIONS = 20
+
+    fun poll(tags: List<List<String>>): Poll? {
+        val options =
+            tags
+                .filter { it.size > 2 && it[0] == "option" && it[1].isNotBlank() }
+                .map { PollOption(it[1], it[2]) }
+                .distinctBy { it.id }
+                .take(MAX_OPTIONS)
+        if (options.size < 2) return null
+        return Poll(
+            options = options,
+            multiple = tags.firstOrNull { it.size > 1 && it[0] == "polltype" }?.get(1) == "multiplechoice",
+            endsAt = tags.firstOrNull { it.size > 1 && it[0] == "endsAt" }?.get(1)?.toLongOrNull(),
+            relays = tags.filter { it.size > 1 && it[0] == "relay" }.map { it[1] }.distinct(),
+        )
+    }
+
+    fun highlight(tags: List<List<String>>): Highlight {
+        fun first(name: String) = tags.firstOrNull { it.size > 1 && it[0] == name }?.get(1)?.takeIf { it.isNotBlank() }
+        return Highlight(
+            url = first("r")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+            eventId = first("e"),
+            address = first("a"),
+            comment = first("comment"),
+        )
+    }
+
+    /** The options a response (kind 1018) picks: one, or several for a multiple-choice poll. */
+    fun responses(
+        tags: List<List<String>>,
+        multiple: Boolean,
+    ): List<String> {
+        val picked = tags.filter { it.size > 1 && it[0] == "response" }.map { it[1] }.distinct()
+        return if (multiple) picked else picked.take(1)
+    }
+}

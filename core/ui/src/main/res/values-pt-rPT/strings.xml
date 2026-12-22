@@ -61,4 +61,14 @@
         <item quantity="other">%d min de leitura</item>
     </plurals>
     <string name="article_label">Artigo</string>
+    <string name="poll_vote">Votar</string>
+    <string name="poll_results">Ver resultados</string>
+    <string name="poll_closed">terminada</string>
+    <plurals name="poll_voters">
+        <item quantity="one">%d voto</item>
+        <item quantity="many">%d votos</item>
+        <item quantity="other">%d votos</item>
+    </plurals>
+    <string name="highlight_from_note">De uma nota</string>
+    <string name="highlight_from_article">De um artigo</string>
 </resources>

@@ -3,6 +3,10 @@ package pt.aguiarvieira.sigil.feature.compose
 import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -87,6 +91,14 @@ class ComposeViewModel
         private var nextId = 0L
         val result = MutableStateFlow<ComposeResult?>(null)
 
+        /** A NIP-88 poll's choices, while the note is one (new notes only, not replies). */
+        val pollOptions = mutableStateListOf<TextFieldState>()
+        var pollMultiple by mutableStateOf(false)
+
+        /** There's text, and a poll (if it is one) has at least two choices. */
+        val hasContent: Boolean
+            get() = text.text.isNotBlank() && (pollOptions.isEmpty() || pollOptions.count { it.text.isNotBlank() } >= 2)
+
         val state: StateFlow<ComposeState> =
             combine(
                 replyTo?.let(repository::note) ?: flowOf(null),
@@ -158,9 +170,28 @@ class ComposeViewModel
             }
         }
 
+        /** Makes the note a poll (two empty choices to start), or plain again. */
+        fun togglePoll() {
+            if (pollOptions.isEmpty()) {
+                repeat(2) { pollOptions += TextFieldState() }
+            } else {
+                pollOptions.clear()
+            }
+        }
+
+        fun addPollOption() {
+            if (pollOptions.size < MAX_POLL_OPTIONS) pollOptions += TextFieldState()
+        }
+
+        fun removePollOption(index: Int) {
+            if (pollOptions.size > 2) pollOptions.removeAt(index)
+        }
+
         fun post() {
             val content = text.text.toString().trim()
             if (content.isEmpty() || sending.value || state.value.uploading) return
+            val choices = pollOptions.map { it.text.toString().trim() }.filter { it.isNotEmpty() }
+            if (pollOptions.isNotEmpty() && choices.size < 2) return
             // imeta (NIP-92) for each upload whose URL is still in the text.
             val imeta =
                 attachments.value
@@ -171,13 +202,22 @@ class ComposeViewModel
                 var outcome: PublishOutcome? = null
                 val message =
                     NoteInteractionsViewModel.writeAndReport(done = null) {
-                        actions.post(content, replyTo, imeta).also { outcome = it }
+                        if (pollOptions.isEmpty()) {
+                            actions.post(content, replyTo, imeta)
+                        } else {
+                            actions.post(content, null, imeta + pollTags(choices), kind = KIND_POLL)
+                        }.also { outcome = it }
                     }
                 result.value =
                     outcome?.let(ComposeResult::Sent) ?: ComposeResult.NotSent(message ?: WriteMessage.Failed)
                 sending.update { false }
             }
         }
+
+        /** NIP-88 option tags (ids "0", "1", …) and the poll type. */
+        private fun pollTags(choices: List<String>): List<List<String>> =
+            choices.mapIndexed { index, label -> listOf("option", index.toString(), label) } +
+                listOf(listOf("polltype", if (pollMultiple) "multiplechoice" else "singlechoice"))
 
         @AssistedFactory
         interface Factory {
@@ -191,6 +231,8 @@ class ComposeViewModel
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
             const val KIND_NOTE = 1
+            const val KIND_POLL = 1068
+            const val MAX_POLL_OPTIONS = 10
 
             fun nevent(
                 id: String,

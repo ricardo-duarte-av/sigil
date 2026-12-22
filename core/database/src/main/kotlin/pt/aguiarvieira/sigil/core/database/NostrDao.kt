@@ -141,6 +141,28 @@ interface NostrDao {
         before: Long,
     )
 
+    /** Keeps a poll response unless the same person's newer one is stored. */
+    @Query(
+        """
+        INSERT INTO poll_votes (pollId, pubkey, createdAt, options) VALUES (:pollId, :pubkey, :createdAt, :options)
+        ON CONFLICT(pollId, pubkey) DO UPDATE SET createdAt = excluded.createdAt, options = excluded.options
+        WHERE excluded.createdAt > poll_votes.createdAt
+        """,
+    )
+    suspend fun upsertPollVoteIfNewer(
+        pollId: String,
+        pubkey: String,
+        createdAt: Long,
+        options: String,
+    )
+
+    /** Votes cast on [pollId] up to [until] (when the poll closed). */
+    @Query("SELECT * FROM poll_votes WHERE pollId = :pollId AND createdAt <= :until")
+    fun pollVotes(
+        pollId: String,
+        until: Long,
+    ): Flow<List<PollVoteEntity>>
+
     /** Articles by [authors], newest first. */
     @Query("SELECT * FROM articles WHERE pubkey IN (:authors) ORDER BY publishedAt DESC LIMIT :limit")
     fun articles(

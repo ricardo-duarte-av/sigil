@@ -60,4 +60,13 @@
         <item quantity="other">%d min read</item>
     </plurals>
     <string name="article_label">Article</string>
+    <string name="poll_vote">Vote</string>
+    <string name="poll_results">See results</string>
+    <string name="poll_closed">closed</string>
+    <plurals name="poll_voters">
+        <item quantity="one">%d vote</item>
+        <item quantity="other">%d votes</item>
+    </plurals>
+    <string name="highlight_from_note">From a note</string>
+    <string name="highlight_from_article">From an article</string>
 </resources>

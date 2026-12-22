@@ -275,3 +275,13 @@ data class PeopleListEntity(
     val tags: String,
     val content: String,
 )
+
+/** One person's answer to a NIP-88 poll: their newest response (kind 1018) counts. */
+@Entity(tableName = "poll_votes", primaryKeys = ["pollId", "pubkey"])
+data class PollVoteEntity(
+    val pollId: String,
+    val pubkey: String,
+    val createdAt: Long,
+    /** The option ids picked, one per line. */
+    val options: String,
+)

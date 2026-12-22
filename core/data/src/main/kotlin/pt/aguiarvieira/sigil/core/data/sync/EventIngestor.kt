@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import pt.aguiarvieira.sigil.core.data.dm.Nip04
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
+import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
 import pt.aguiarvieira.sigil.core.data.reaction.NostrEmoji
 import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
 import pt.aguiarvieira.sigil.core.database.DeletionEntity
@@ -122,6 +123,10 @@ class EventIngestor
                     ingestPeopleList(event)
                 }
 
+                NoteKinds.KIND_POLL, NoteKinds.KIND_HIGHLIGHT, NoteKinds.KIND_POLL_RESPONSE -> {
+                    ingestPollOrHighlight(event)
+                }
+
                 KIND_DELETION -> {
                     ingestDeletion(event)
                 }
@@ -150,6 +155,20 @@ class EventIngestor
             }
             val ids = Nip10.tagValues(event.tags, "e").filter(::isHexKey).distinct()
             if (ids.isNotEmpty()) dao.deleteEvents(ids.map { DeletionEntity(it, event.pubKey) }, ids, event.pubKey)
+        }
+
+        /** NIP-88 polls and their responses, NIP-84 highlights. */
+        private suspend fun ingestPollOrHighlight(event: Event) {
+            if (event.kind == NoteKinds.KIND_POLL_RESPONSE) {
+                val pollId = Nip10.tagValues(event.tags, "e").firstOrNull()?.takeIf(::isHexKey) ?: return
+                val picked = Nip10.tagValues(event.tags, "response").distinct()
+                if (picked.isNotEmpty()) {
+                    dao.upsertPollVoteIfNewer(pollId, event.pubKey, event.createdAt, picked.joinToString("\n"))
+                }
+            } else if (!dao.isDeleted(event.id)) {
+                // Shown in feeds like notes; a highlight's `e` names its source, not a parent.
+                dao.insertNotes(listOf(note(event, repostedId = null).copy(rootId = null, replyToId = null)))
+            }
         }
 
         /** NIP-51 follow sets; the old kind-30000 mute and pin lists aren't people lists. */

@@ -51,15 +51,19 @@ class NostrActions
         private val privateMutes: PrivateMutes,
         private val settings: Settings,
     ) {
-        /** A new note, or a reply to [replyToId] when given. [extraTags]: e.g. `imeta` for uploads. */
+        /**
+         * A new note, or a reply to [replyToId] when given. [extraTags]: e.g. `imeta` for uploads,
+         * or a poll's options when [kind] is a NIP-88 poll.
+         */
         suspend fun post(
             content: String,
             replyToId: String? = null,
             extraTags: List<List<String>> = emptyList(),
+            kind: Int = KIND_NOTE,
         ): PublishOutcome {
             val parent = replyToId?.let { dao.noteEntity(it) }
             val tags = NoteTags.forContent(content) + (parent?.let(NoteTags::replyTo) ?: emptyList()) + extraTags
-            return sign(KIND_NOTE, NoteTags.distinctTags(tags), content)
+            return sign(kind, NoteTags.distinctTags(tags), content)
         }
 
         /** A NIP-25 reaction to [noteId]: a like, an emoji, or a custom emoji (with its NIP-30 tag). */

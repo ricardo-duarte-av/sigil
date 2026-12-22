@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
+import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_BOOKMARKS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
@@ -245,7 +246,8 @@ class NostrRefresh
             const val HASHTAG_LIMIT = 200
             val HASHTAG_RELAYS = (DefaultRelays.starters + DefaultRelays.search).distinct()
             const val THREAD_LIMIT = 500
-            val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
+            val FEED_KINDS =
+                listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST, NoteKinds.KIND_POLL, NoteKinds.KIND_HIGHLIGHT)
             val ACCOUNT_KINDS =
                 listOf(
                     PeopleLists.KIND_FOLLOW_SET,

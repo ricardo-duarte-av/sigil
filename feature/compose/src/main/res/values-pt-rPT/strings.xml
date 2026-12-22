@@ -21,4 +21,8 @@
     <string name="compose_alt_hint">O texto alternativo é lido em voz alta a quem não consegue ver a imagem.</string>
     <string name="compose_alt_save">Guardar</string>
     <string name="compose_alt_cancel">Cancelar</string>
+    <string name="compose_poll">Sondagem</string>
+    <string name="compose_poll_option">Opção %1$d</string>
+    <string name="compose_poll_add">Adicionar opção</string>
+    <string name="compose_poll_multiple">Mais de uma resposta</string>
 </resources>
