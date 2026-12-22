@@ -184,6 +184,8 @@ internal fun HighlightView(
             )
         }
         val article = highlight.address?.split(":", limit = 3)?.takeIf { it.size == 3 && it[0] == "30023" }
+        val eventId = highlight.eventId
+        val url = highlight.url
         val source: Pair<String, () -> Unit>? =
             when {
                 article != null -> {
@@ -192,16 +194,16 @@ internal fun HighlightView(
                     }
                 }
 
-                highlight.eventId != null -> {
-                    stringResource(R.string.highlight_from_note) to { onOpenNote(highlight.eventId, null) }
+                eventId != null -> {
+                    stringResource(R.string.highlight_from_note) to { onOpenNote(eventId, null) }
                 }
 
-                highlight.url != null -> {
-                    highlight.url
+                url != null -> {
+                    url
                         .removePrefix("https://")
                         .removePrefix("http://")
                         .substringBefore("/") to
-                        { web.openUri(highlight.url) }
+                        { web.openUri(url) }
                 }
 
                 else -> {
