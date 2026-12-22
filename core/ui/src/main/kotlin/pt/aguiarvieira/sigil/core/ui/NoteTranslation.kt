@@ -79,8 +79,11 @@ internal fun TranslationView(
                     Text(stringResource(R.string.translate_not_needed), style = MaterialTheme.typography.bodyMedium)
                 }
 
-                Translated.Failed -> {
-                    Text(stringResource(R.string.translate_failed), style = MaterialTheme.typography.bodyMedium)
+                is Translated.Failed -> {
+                    Text(
+                        stringResource(R.string.translate_failed, result.reason),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         }

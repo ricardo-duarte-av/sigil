@@ -98,5 +98,5 @@
     <string name="action_translate">Translate</string>
     <string name="translated_from">Translated from %1$s</string>
     <string name="translate_not_needed">This is already in your language, or Sigil can\'t tell which language it is.</string>
-    <string name="translate_failed">Couldn\'t translate: the language model may still need to download.</string>
+    <string name="translate_failed">Couldn\'t translate (%1$s).</string>
 </resources>

@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data.translate
 
+import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.languageid.LanguageIdentification
@@ -24,7 +25,10 @@ sealed interface Translated {
     /** Already in the device's language, or a language Sigil can't tell or translate. */
     data object NotNeeded : Translated
 
-    data object Failed : Translated
+    /** [reason] is what ML Kit said, to show and report. */
+    data class Failed(
+        val reason: String,
+    ) : Translated
 }
 
 /**
@@ -60,13 +64,15 @@ class NoteTranslator
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                Translated.Failed
+            } catch (e: Exception) {
+                Log.w(TAG, "Translation failed", e)
+                Translated.Failed(e.message ?: e.javaClass.simpleName)
             }
         }
 
         private companion object {
             const val UNDETERMINED = "und"
+            const val TAG = "NoteTranslator"
         }
     }
 

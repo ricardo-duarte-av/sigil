@@ -59,4 +59,28 @@ class NostrContentTest {
         assertEquals(ContentPart.Text(", a#b &#39; #1"), parts[6])
         assertEquals(7, parts.size)
     }
+
+    // As njump.me links them: with relay hints, the author and the kind.
+    private val author = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+    private val nevent =
+        "nevent1qqs2h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2cpz3mhxue69uhhyetvv9ujuerpd46hxtnfduqs6amnwvaz7tmwdaejumr0" +
+            "dspzq7d7vel0nh9m4326qc54e6rskpczn07dktww9rv4nu5ptvt0s9ucqvzqqqqqqy04ase4"
+    private val naddr =
+        "naddr1qq9x67fdv9e8g6trd3jsz9rhwden5te0wfjkccte9ejxzmt4wvhxjmczypumuen7l8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqtesqcyqqq823cpnsxaf"
+
+    @Test
+    fun `an nevent with relay hints is a quote`() {
+        assertEquals(
+            listOf(ContentPart.Quote("ab".repeat(32), PublicKey.parse(author), "nostr:$nevent")),
+            NostrContent.parse("nostr:$nevent"),
+        )
+    }
+
+    @Test
+    fun `an naddr with relay hints is an article`() {
+        assertEquals(
+            listOf(ContentPart.Article(PublicKey.parse(author)!!, "my-article", "nostr:$naddr")),
+            NostrContent.parse("nostr:$naddr"),
+        )
+    }
 }
