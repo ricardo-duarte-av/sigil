@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.lists.PeopleList
+import pt.aguiarvieira.sigil.core.data.live.LiveStream
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.ArticleCard
@@ -90,6 +91,7 @@ fun HomeRoute(
     onOpenRelays: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenCommunities: () -> Unit,
+    onOpenLive: (owner: String, d: String) -> Unit,
     onCompose: () -> Unit,
     onWriteArticle: () -> Unit,
     onReply: (Note) -> Unit,
@@ -164,6 +166,7 @@ fun HomeRoute(
                 listState = listState,
                 onRefresh = viewModel::refresh,
                 onSelect = viewModel::select,
+                onOpenLive = { onOpenLive(it.owner, it.d) },
                 bottomPadding = padding.calculateBottomPadding() + TOOLBAR_CLEARANCE,
                 listModifier =
                     Modifier.floatingToolbarVerticalNestedScroll(
@@ -240,6 +243,7 @@ private fun FeedPage(
     listState: LazyListState,
     onRefresh: () -> Unit,
     onSelect: (Feed) -> Unit,
+    onOpenLive: (LiveStream) -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     listModifier: Modifier = Modifier,
@@ -265,6 +269,9 @@ private fun FeedPage(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (state.feed == Feed.Following) {
+                item(key = "live") { LiveStrip(onOpen = onOpenLive) }
+            }
             if (state.hashtags.isNotEmpty() || state.lists.isNotEmpty()) {
                 item(key = "hashtags") { FeedChips(state.lists, state.hashtags, state.feed, onSelect) }
             }

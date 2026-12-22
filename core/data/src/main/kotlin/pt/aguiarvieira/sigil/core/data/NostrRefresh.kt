@@ -262,7 +262,14 @@ class NostrRefresh
             val HASHTAG_RELAYS = (DefaultRelays.starters + DefaultRelays.search).distinct()
             const val THREAD_LIMIT = 500
             val FEED_KINDS =
-                listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST, NoteKinds.KIND_POLL, NoteKinds.KIND_HIGHLIGHT)
+                listOf(
+                    KIND_NOTE,
+                    KIND_REPOST,
+                    KIND_GENERIC_REPOST,
+                    NoteKinds.KIND_POLL,
+                    NoteKinds.KIND_HIGHLIGHT,
+                    NoteKinds.KIND_FILE,
+                )
             val ACCOUNT_KINDS =
                 listOf(
                     PeopleLists.KIND_FOLLOW_SET,

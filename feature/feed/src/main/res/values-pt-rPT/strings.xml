@@ -50,4 +50,13 @@
         <item quantity="many">Mostrar %d publicações não aprovadas por moderadores</item>
         <item quantity="other">Mostrar %d publicações não aprovadas por moderadores</item>
     </plurals>
+    <string name="live_badge">EM DIRETO</string>
+    <string name="live_not_found">Não foi possível encontrar esta transmissão.</string>
+    <string name="live_ended">Esta transmissão terminou.</string>
+    <string name="live_planned">Esta transmissão ainda não começou.</string>
+    <plurals name="live_watching">
+        <item quantity="one">%d a ver</item>
+        <item quantity="many">%d a ver</item>
+        <item quantity="other">%d a ver</item>
+    </plurals>
 </resources>

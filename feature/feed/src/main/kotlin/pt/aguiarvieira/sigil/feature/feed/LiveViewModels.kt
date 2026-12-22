@@ -1,0 +1,94 @@
+package pt.aguiarvieira.sigil.feature.feed
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.NostrRepository
+import pt.aguiarvieira.sigil.core.data.Profile
+import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.live.LiveStream
+import pt.aguiarvieira.sigil.core.data.live.LiveStreams
+import javax.inject.Inject
+
+/** Streams live now from people the account follows, for the strip above the Following feed. */
+@HiltViewModel
+class LiveStripViewModel
+    @Inject
+    constructor(
+        accounts: AccountStore,
+        streams: LiveStreams,
+    ) : ViewModel() {
+        private val _live = MutableStateFlow<List<LiveStream>>(emptyList())
+        val live: StateFlow<List<LiveStream>> = _live.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                val account = accounts.account.first() ?: return@launch
+                _live.value = runCatching { streams.followed(account.key) }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+data class LiveStreamState(
+    val stream: LiveStream? = null,
+    val host: Profile? = null,
+    val loading: Boolean = true,
+)
+
+/** One live event, fetched by its address. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel(assistedFactory = LiveStreamViewModel.Factory::class)
+class LiveStreamViewModel
+    @AssistedInject
+    constructor(
+        @Assisted("owner") owner: String,
+        @Assisted("d") d: String,
+        streams: LiveStreams,
+        repository: NostrRepository,
+    ) : ViewModel() {
+        private val found = MutableStateFlow<LiveStream?>(null)
+        private val loading = MutableStateFlow(true)
+
+        val state: StateFlow<LiveStreamState> =
+            combine(found, loading) { stream, loading -> stream to loading }
+                .flatMapLatest { (stream, loading) ->
+                    val host = stream?.host?.hex
+                    (if (host == null) flowOf(emptyMap()) else repository.profiles(listOf(host))).map { profiles ->
+                        LiveStreamState(stream, host?.let(profiles::get), loading = loading)
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LiveStreamState())
+
+        init {
+            viewModelScope.launch {
+                found.value = runCatching { streams.stream(owner, d) }.getOrNull()
+                loading.value = false
+            }
+        }
+
+        @AssistedFactory
+        interface Factory {
+            fun create(
+                @Assisted("owner") owner: String,
+                @Assisted("d") d: String,
+            ): LiveStreamViewModel
+        }
+
+        private companion object {
+            const val STOP_TIMEOUT_MS = 5_000L
+        }
+    }

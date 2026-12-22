@@ -43,4 +43,12 @@ class NoteKindsTest {
         assertEquals("So true", highlight.comment)
         assertNull(highlight.eventId)
     }
+
+    @Test
+    fun `a file event reads as its description and an attachment`() {
+        val (text, tags) =
+            NoteKinds.file("My photo", listOf(listOf("url", "https://x.example/p.jpg"), listOf("m", "image/jpeg"), listOf("x", "ab")))
+        assertEquals("My photo\n\nhttps://x.example/p.jpg", text)
+        assertEquals(listOf("imeta", "url https://x.example/p.jpg", "m image/jpeg"), tags.last())
+    }
 }

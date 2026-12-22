@@ -32,6 +32,10 @@ object NoteKinds {
     const val KIND_POLL = 1068
     const val KIND_POLL_RESPONSE = 1018
     const val KIND_HIGHLIGHT = 9802
+
+    /** NIP-94 file metadata: a file shared with its description. */
+    const val KIND_FILE = 1063
+    private val FILE_FIELDS = setOf("url", "m", "dim", "blurhash", "alt")
     private const val MAX_OPTIONS = 20
 
     fun poll(tags: List<List<String>>): Poll? {
@@ -48,6 +52,20 @@ object NoteKinds {
             endsAt = tags.firstOrNull { it.size > 1 && it[0] == "endsAt" }?.get(1)?.toLongOrNull(),
             relays = tags.filter { it.size > 1 && it[0] == "relay" }.map { it[1] }.distinct(),
         )
+    }
+
+    /**
+     * A kind-1063 file as a note's content and tags: the description, then the file's URL (so it
+     * shows like any attachment), with its metadata as an `imeta` tag.
+     */
+    fun file(
+        content: String,
+        tags: List<List<String>>,
+    ): Pair<String, List<List<String>>> {
+        val fields = tags.filter { it.size > 1 && it[0] in FILE_FIELDS }
+        val url = fields.firstOrNull { it[0] == "url" }?.get(1) ?: return content to tags
+        val text = listOf(content.trim(), url).filter { it.isNotEmpty() }.joinToString("\n\n")
+        return text to tags + listOf(listOf("imeta") + fields.map { "${it[0]} ${it[1]}" })
     }
 
     fun highlight(tags: List<List<String>>): Highlight {

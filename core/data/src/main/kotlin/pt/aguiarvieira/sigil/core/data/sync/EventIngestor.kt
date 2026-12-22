@@ -120,7 +120,7 @@ class EventIngestor
                     ingestPeopleList(event)
                 }
 
-                NoteKinds.KIND_POLL, NoteKinds.KIND_HIGHLIGHT, NoteKinds.KIND_POLL_RESPONSE -> {
+                NoteKinds.KIND_POLL, NoteKinds.KIND_HIGHLIGHT, NoteKinds.KIND_POLL_RESPONSE, NoteKinds.KIND_FILE -> {
                     ingestPollOrHighlight(event)
                 }
 

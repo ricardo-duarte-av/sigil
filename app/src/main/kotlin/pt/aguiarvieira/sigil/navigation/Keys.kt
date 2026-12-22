@@ -103,3 +103,9 @@ import kotlinx.serialization.Serializable
     val owner: String,
     val d: String,
 ) : NavKey
+
+/** A NIP-53 live stream, by its event's owner and `d`. */
+@Serializable data class LiveKey(
+    val owner: String,
+    val d: String,
+) : NavKey

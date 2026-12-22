@@ -67,6 +67,7 @@ import pt.aguiarvieira.sigil.feature.feed.CommunityRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
 import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
+import pt.aguiarvieira.sigil.feature.feed.LiveStreamRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
 import pt.aguiarvieira.sigil.feature.messages.GroupChatRoute
@@ -279,6 +280,7 @@ private fun Shell(
                             onCompose = { backStack.add(ComposeKey()) },
                             onWriteArticle = { backStack.add(ArticleEditorKey()) },
                             onOpenCommunities = { backStack.add(CommunitiesKey) },
+                            onOpenLive = { owner, d -> backStack.add(LiveKey(owner, d)) },
                             onReply = reply,
                             onQuote = quote,
                         )
@@ -357,6 +359,9 @@ private fun Shell(
                             onEdit = { backStack.add(ArticleEditorKey(it)) },
                             onOpenProfile = openProfile,
                         )
+                    }
+                    entry<LiveKey>(metadata = detail) { key ->
+                        LiveStreamRoute(owner = key.owner, d = key.d, onBack = back, onOpenProfile = openProfile)
                     }
                     entry<CommunitiesKey> {
                         CommunitiesRoute(onBack = back, onOpen = { backStack.add(CommunityKey(it.owner, it.d)) })

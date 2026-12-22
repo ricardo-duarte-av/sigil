@@ -107,14 +107,15 @@ internal fun NoteRow.toNote(): Note? {
     // Also hides machine payloads cached before they were filtered at ingest.
     if (repostedId == null && MachinePayload.matches(content)) return null
     val author = PublicKey.parse(pubkey) ?: return null
-    val tagList = if (repostedId == null) EventIngestor.tagsFromJson(tags) else emptyList()
+    val stored = if (repostedId == null) EventIngestor.tagsFromJson(tags) else emptyList()
+    val (text, tagList) = if (kind == NoteKinds.KIND_FILE) NoteKinds.file(content, stored) else content to stored
     return Note(
         id = id,
         author = author,
         authorName = authorName,
         authorPicture = authorPicture,
         createdAt = createdAt,
-        content = content,
+        content = text,
         rootId = rootId,
         replyToId = replyToId,
         isRepost = repostedId != null,

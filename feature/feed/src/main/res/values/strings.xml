@@ -49,4 +49,12 @@
         <item quantity="one">Show %d post no moderator approved</item>
         <item quantity="other">Show %d posts no moderator approved</item>
     </plurals>
+    <string name="live_badge">LIVE</string>
+    <string name="live_not_found">This stream couldn\'t be found.</string>
+    <string name="live_ended">This stream has ended.</string>
+    <string name="live_planned">This stream hasn\'t started yet.</string>
+    <plurals name="live_watching">
+        <item quantity="one">%d watching</item>
+        <item quantity="other">%d watching</item>
+    </plurals>
 </resources>
