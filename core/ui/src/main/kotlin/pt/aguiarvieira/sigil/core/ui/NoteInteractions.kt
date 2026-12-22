@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
@@ -324,8 +325,8 @@ private class MenuEntry(
 )
 
 /**
- * Bookmark; mute the author or the thread (others' notes); copy the link or text; delete (own notes,
- * after a confirmation).
+ * Bookmark; mute the author or the thread, or report the note (others' notes); copy the link or
+ * text; delete (own notes, after a confirmation).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -335,6 +336,7 @@ private fun MoreMenu(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val own = note.author.hex == interactions.me
@@ -363,6 +365,9 @@ private fun MoreMenu(
                         interactions.onMute(MuteTarget.Thread(note.rootId ?: note.id))
                     },
                 )
+                if (interactions.me != null) {
+                    add(MenuEntry(stringResource(R.string.action_report), Icons.Outlined.Flag) { reporting = true })
+                }
             }
             add(
                 MenuEntry(stringResource(R.string.action_copy_link), Icons.Outlined.Link) {
@@ -398,6 +403,14 @@ private fun MoreMenu(
                 )
             }
         }
+    }
+    if (reporting) {
+        ReportSheet(
+            person = note.author.hex,
+            name = note.authorName ?: note.author.shortNpub,
+            noteId = note.id,
+            onDismiss = { reporting = false },
+        )
     }
     if (confirmDelete) {
         AlertDialog(

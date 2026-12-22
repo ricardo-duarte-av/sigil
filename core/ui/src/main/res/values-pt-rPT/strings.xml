@@ -81,4 +81,20 @@
     <string name="accounts_local">Chave guardada pelo Sigil</string>
     <string name="accounts_external">App de assinatura</string>
     <string name="accounts_bunker">Assinante remoto</string>
+    <string name="action_report">Denunciar</string>
+    <string name="report_note_title">Denunciar a nota de %1$s</string>
+    <string name="report_person_title">Denunciar %1$s</string>
+    <string name="report_public">As denúncias são públicas: qualquer pessoa pode ver que denunciou isto, e porquê. Os relays e outras apps podem usá-las para ocultar conteúdo.</string>
+    <string name="report_spam">Spam</string>
+    <string name="report_nudity">Nudez ou conteúdo sexual</string>
+    <string name="report_profanity">Ódio ou abuso</string>
+    <string name="report_illegal">Ilegal</string>
+    <string name="report_impersonation">Usurpação de identidade</string>
+    <string name="report_malware">Malware ou burlas</string>
+    <string name="report_other">Outra coisa</string>
+    <string name="report_comment">Mais detalhes (opcional)</string>
+    <string name="report_also_mute">Silenciar também %1$s</string>
+    <string name="report_send">Denunciar</string>
+    <string name="report_sent">Denúncia enviada. Obrigado.</string>
+    <string name="report_close">Fechar</string>
 </resources>

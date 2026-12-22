@@ -7,6 +7,7 @@ import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.media.Blossom
 import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
+import pt.aguiarvieira.sigil.core.data.write.Reports
 import pt.aguiarvieira.sigil.core.data.zap.Zapper
 
 /**
@@ -33,6 +34,7 @@ object SignerPermissions {
             NoteKinds.KIND_POLL,
             NoteKinds.KIND_POLL_RESPONSE,
             Groups.KIND_CHAT,
+            Reports.KIND,
             Groups.KIND_JOIN,
             Groups.KIND_LEAVE,
             Groups.KIND_GROUP_LIST,

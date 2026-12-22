@@ -171,4 +171,5 @@
         <item quantity="other">%d pessoas</item>
     </plurals>
     <string name="profile_switch_account">Mudar de conta</string>
+    <string name="profile_report">Denunciar</string>
 </resources>

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GppBad
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mail
@@ -98,6 +99,7 @@ import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.NoteContent
+import pt.aguiarvieira.sigil.core.ui.ReportSheet
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
 import pt.aguiarvieira.sigil.core.ui.ZapTarget
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
@@ -218,7 +220,7 @@ fun ProfileRoute(
     }
 }
 
-/** Add to a list, zap, message and mute someone else. */
+/** Add to a list, zap, message, mute and report someone else. */
 @Composable
 private fun OtherActions(
     state: ProfileState,
@@ -226,6 +228,15 @@ private fun OtherActions(
     onToggleMute: () -> Unit,
     onAddToList: () -> Unit,
 ) {
+    var reporting by rememberSaveable { mutableStateOf(false) }
+    if (reporting) {
+        ReportSheet(
+            person = state.key.hex,
+            name = state.profile?.name ?: state.key.shortNpub,
+            noteId = null,
+            onDismiss = { reporting = false },
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         FilledTonalIconButton(onClick = onAddToList) {
             Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.lists_add))
@@ -244,6 +255,9 @@ private fun OtherActions(
                 if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Outlined.VolumeOff,
                 stringResource(if (state.muted) R.string.unmute else R.string.mute),
             )
+        }
+        FilledTonalIconButton(onClick = { reporting = true }) {
+            Icon(Icons.Outlined.Flag, stringResource(R.string.profile_report))
         }
     }
 }

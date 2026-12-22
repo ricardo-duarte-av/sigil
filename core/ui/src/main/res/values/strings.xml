@@ -79,4 +79,20 @@
     <string name="accounts_local">Key kept by Sigil</string>
     <string name="accounts_external">Signer app</string>
     <string name="accounts_bunker">Remote signer</string>
+    <string name="action_report">Report</string>
+    <string name="report_note_title">Report %1$s\'s note</string>
+    <string name="report_person_title">Report %1$s</string>
+    <string name="report_public">Reports are public: anyone can see that you reported this, and why. Relays and other apps may use them to hide content.</string>
+    <string name="report_spam">Spam</string>
+    <string name="report_nudity">Nudity or sexual content</string>
+    <string name="report_profanity">Hateful or abusive</string>
+    <string name="report_illegal">Illegal</string>
+    <string name="report_impersonation">Impersonation</string>
+    <string name="report_malware">Malware or scams</string>
+    <string name="report_other">Something else</string>
+    <string name="report_comment">More details (optional)</string>
+    <string name="report_also_mute">Also mute %1$s</string>
+    <string name="report_send">Report</string>
+    <string name="report_sent">Reported. Thank you.</string>
+    <string name="report_close">Close</string>
 </resources>
