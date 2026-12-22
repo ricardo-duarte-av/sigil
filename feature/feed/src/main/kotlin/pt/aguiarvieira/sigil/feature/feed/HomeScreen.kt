@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ButtonDefaults
@@ -88,6 +89,7 @@ fun HomeRoute(
     onOpenProfile: (PublicKey) -> Unit,
     onOpenRelays: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenCommunities: () -> Unit,
     onCompose: () -> Unit,
     onWriteArticle: () -> Unit,
     onReply: (Note) -> Unit,
@@ -206,6 +208,9 @@ fun HomeRoute(
             ) {
                 IconButton(onClick = onOpenSearch) {
                     Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.action_search))
+                }
+                IconButton(onClick = onOpenCommunities) {
+                    Icon(Icons.Outlined.Forum, contentDescription = stringResource(R.string.action_communities))
                 }
                 IconButton(onClick = onOpenRelays) {
                     Icon(Icons.Outlined.Hub, contentDescription = stringResource(R.string.action_relays))

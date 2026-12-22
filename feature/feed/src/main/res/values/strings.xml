@@ -29,4 +29,24 @@
     <string name="feed_empty_reads">No articles from the people you follow yet. Long-form posts (NIP-23) show up here.</string>
     <string name="feed_list">List</string>
     <string name="feed_empty_list">Nothing from the people in this list yet. Add people from their profiles.</string>
+    <string name="communities_title">Communities</string>
+    <string name="communities_back">Back</string>
+    <string name="communities_address">Community link (naddr…)</string>
+    <string name="communities_address_invalid">That isn\'t a community\'s link.</string>
+    <string name="communities_go">Open</string>
+    <string name="communities_joined">Yours</string>
+    <string name="communities_discover">Recently active</string>
+    <string name="communities_join">Join</string>
+    <string name="communities_leave">Leave</string>
+    <string name="communities_failed">Couldn\'t do that: the signer refused, or no relay took it.</string>
+    <string name="communities_empty">No posts here yet.</string>
+    <string name="communities_only_approved">Show only approved posts</string>
+    <string name="communities_unapproved">not approved</string>
+    <string name="communities_post_placeholder">Post to the community</string>
+    <string name="communities_post">Post</string>
+    <string name="action_communities">Communities</string>
+    <plurals name="communities_show_unapproved">
+        <item quantity="one">Show %d post no moderator approved</item>
+        <item quantity="other">Show %d posts no moderator approved</item>
+    </plurals>
 </resources>

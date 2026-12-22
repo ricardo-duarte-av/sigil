@@ -94,3 +94,12 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArticleEditorKey(
     val d: String? = null,
 ) : NavKey
+
+/** The account's NIP-72 communities and ones to discover. */
+@Serializable data object CommunitiesKey : NavKey
+
+/** One NIP-72 community, by its owner and `d`. */
+@Serializable data class CommunityKey(
+    val owner: String,
+    val d: String,
+) : NavKey

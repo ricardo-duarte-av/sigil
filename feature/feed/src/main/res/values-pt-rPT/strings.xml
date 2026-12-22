@@ -29,4 +29,25 @@
     <string name="feed_empty_reads">Ainda não há artigos de quem segue. As publicações longas (NIP-23) aparecem aqui.</string>
     <string name="feed_list">Lista</string>
     <string name="feed_empty_list">Ainda nada das pessoas desta lista. Adicione pessoas a partir dos perfis.</string>
+    <string name="communities_title">Comunidades</string>
+    <string name="communities_back">Voltar</string>
+    <string name="communities_address">Ligação da comunidade (naddr…)</string>
+    <string name="communities_address_invalid">Isso não é a ligação de uma comunidade.</string>
+    <string name="communities_go">Abrir</string>
+    <string name="communities_joined">As suas</string>
+    <string name="communities_discover">Ativas recentemente</string>
+    <string name="communities_join">Aderir</string>
+    <string name="communities_leave">Sair</string>
+    <string name="communities_failed">Não foi possível: o assinante recusou, ou nenhum relay aceitou.</string>
+    <string name="communities_empty">Ainda não há publicações aqui.</string>
+    <string name="communities_only_approved">Mostrar só publicações aprovadas</string>
+    <string name="communities_unapproved">não aprovada</string>
+    <string name="communities_post_placeholder">Publicar na comunidade</string>
+    <string name="communities_post">Publicar</string>
+    <string name="action_communities">Comunidades</string>
+    <plurals name="communities_show_unapproved">
+        <item quantity="one">Mostrar %d publicação não aprovada por moderadores</item>
+        <item quantity="many">Mostrar %d publicações não aprovadas por moderadores</item>
+        <item quantity="other">Mostrar %d publicações não aprovadas por moderadores</item>
+    </plurals>
 </resources>

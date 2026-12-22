@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data.account
 
+import pt.aguiarvieira.sigil.core.data.communities.Communities
 import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.groups.Groups
@@ -37,6 +38,8 @@ object SignerPermissions {
             Groups.KIND_CHAT,
             Reports.KIND,
             NostrContent.KIND_ARTICLE,
+            Communities.KIND_COMMENT,
+            Communities.KIND_LIST,
             Groups.KIND_JOIN,
             Groups.KIND_LEAVE,
             Groups.KIND_GROUP_LIST,

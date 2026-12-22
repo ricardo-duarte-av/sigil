@@ -62,6 +62,8 @@ import pt.aguiarvieira.sigil.core.ui.ZapTarget
 import pt.aguiarvieira.sigil.feature.articles.ArticleEditorRoute
 import pt.aguiarvieira.sigil.feature.articles.ArticleRoute
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
+import pt.aguiarvieira.sigil.feature.feed.CommunitiesRoute
+import pt.aguiarvieira.sigil.feature.feed.CommunityRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
 import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
@@ -276,6 +278,7 @@ private fun Shell(
                             },
                             onCompose = { backStack.add(ComposeKey()) },
                             onWriteArticle = { backStack.add(ArticleEditorKey()) },
+                            onOpenCommunities = { backStack.add(CommunitiesKey) },
                             onReply = reply,
                             onQuote = quote,
                         )
@@ -353,6 +356,18 @@ private fun Shell(
                             onOpenNote = openNote,
                             onEdit = { backStack.add(ArticleEditorKey(it)) },
                             onOpenProfile = openProfile,
+                        )
+                    }
+                    entry<CommunitiesKey> {
+                        CommunitiesRoute(onBack = back, onOpen = { backStack.add(CommunityKey(it.owner, it.d)) })
+                    }
+                    entry<CommunityKey>(metadata = detail) { key ->
+                        CommunityRoute(
+                            owner = key.owner,
+                            d = key.d,
+                            onBack = back,
+                            onOpenProfile = openProfile,
+                            onOpenNote = openNote,
                         )
                     }
                     entry<ArticleEditorKey> { key ->
