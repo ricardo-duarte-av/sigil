@@ -49,7 +49,11 @@ Sources: [nostr-protocol/nips](https://github.com/nostr-protocol/nips).
 | | 36 | Content warnings (blur + reveal) |
 | | 51 | Mute list (10000), bookmarks (10003) |
 | | 50 | Search, against relays that advertise it in NIP-11 |
-| **v1.x** | 57 / 47 | Zaps through a Nostr Wallet Connect wallet |
+| **Beyond the MVP** | 57 / 47 | Zaps through a Nostr Wallet Connect wallet |
+| | 22 / 23 / 29 / 72 | Comments, long-form articles, relay-based groups, moderated communities |
+| | 30 / 38 / 52 / 53 / 58 | Custom emoji, statuses, calendar events, live streams with chat, badges |
+| | 56 / 68 / 71 / 84 / 88 / 94 | Reports, picture and video posts, highlights, polls, file metadata |
+| | 89 / 90 | Custom feeds from content-discovery services |
 
 ### Relay strategy
 Default relays do three different jobs, and each gets a different set:
@@ -221,8 +225,9 @@ The names match the other apps, so the setup is the same:
 | **M3 – Messages** ✅ | NIP-17 DMs (NIP-44/59) with kind-10050 inbox lists, notifications tab with unread badge, periodic background sync (WorkManager) with system notifications |
 | **M4 – Media & polish** ✅ | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts; plus a profile editor |
 | **M5 – Gaps** ✅ | NIP-05 verification, zaps (NIP-57 + NWC), deletion (NIP-09), bookmarks, followed hashtags, followers/following, quote cards, link previews, private mutes, alt text, settings, live notifications, pt-PT |
+| **M6 – Breadth** ✅ | Lists, long-form read and write, polls, highlights, groups (NIP-29), communities (NIP-72), reports, shares and web links, drafts, translation, live streams with chat, picture and video posts, statuses, calendar events, badges, follow packs, private bookmarks, files and reactions in private messages, custom feeds (NIP-90) |
 | **v1.0** | Tagged GitHub release. Play internal track once Play is enabled |
-| **v1.x** | Lists, long-form read-only, UnifiedPush |
+| **v1.x** | UnifiedPush |
 
 ---
 
@@ -265,5 +270,15 @@ The names match the other apps, so the setup is the same:
 36. **Communities = NIP-72.** The account's are its kind-10004 list; Communities (Home toolbar) also lists recently active ones and opens any by `naddr`. Posts are NIP-22 kind 1111 rooted at the community (older kind-1 posts with an `a` tag are read too). Only moderator-approved posts (kind 4550) and the account's own show by default, the rest one tap away, since no relay enforces moderation.
 37. **Drafts stay on the device.** New notes and replies (one per note replied to) and the article editor save as they're typed, per account, and are wiped on sign-out; posting clears them.
 38. **Translation is on-device (ML Kit).** A note's menu translates it into the device's language; the text never leaves the phone, but each language model (~30 MB) downloads from Google the first time.
-39. **Live streams (NIP-53) and files (NIP-94).** Streams live now that followed people host (or publish) show as a strip above Following and play (HLS) in their own screen. Kind-1063 file events appear in feeds as their description plus the file.
+39. **Live streams (NIP-53) and files (NIP-94).** Streams live now that followed people host (or publish) show as a strip above Following and play (HLS) in their own screen, with their chat (kind 1311, `a` tag) under the player, sent to the stream's own relays and the starters. Zaps to a stream name it (`a`) and show in the chat only when signed by the host's lightning service. Kind-1063 file events appear in feeds as their description plus the file.
+40. **Picture and video posts (NIP-68 kind 20, NIP-71 kinds 21 and 22)** show in feeds like notes: title, description, then each picture (a video's first variant only; the others are the same video in other sizes), described by their `imeta` tags.
+41. **Statuses (NIP-38, kind 30315)** show under a profile's name, newest per type, expired ones left out; a music status links where it points. The own profile sets (or clears) its general status.
+42. **`naddr` links open what Sigil shows:** articles, live streams, communities and calendar events, in notes, articles and web links alike. Other kinds stay text, or go to the browser.
+43. **Calendar events (NIP-52, kinds 31922 and 31923)** open from links: when (in the phone's time zone; whole days as dates), where (a tap opens maps), who hosts and who's coming. Answers are kind-31925 RSVPs whose `d` is the event's address, so a new answer replaces the old one.
+44. **Badges (NIP-58)** a profile shows (its kind-30008 `profile_badges`) appear under its name, each only with an award (kind 8) signed by the badge's issuer and naming the profile, since anyone can claim any badge.
+45. **Follow packs (kind 39089)** help new accounts: when Following is empty, Home offers them, and Explore always does. A pack lists its people with a follow toggle each and Follow all, which adds them in one kind-3 edit.
+46. **Bookmarks are private by default.** The bookmark list's encrypted part is read like the mute list's (opened by the signer while Sigil is on screen, cached, wiped on sign-out); new bookmarks go there unless Settings → Privacy says otherwise, and removing one takes it out of both parts.
+47. **Highlights (NIP-84) are written too:** from a note's menu, or from an article (whose text can be selected). Text copied from the source beforehand fills in the passage; a comment is optional.
+48. **Private messages carry files and reactions.** Photos and videos are prepared like any upload (no EXIF), then encrypted on the phone (AES-GCM, a fresh key per file) and uploaded as ciphertext; the key travels only in the gift-wrapped kind-15 message. Received files are fetched and decrypted into the app's cache, deleted with the opened messages on sign-out. A long press reacts (a gift-wrapped kind 7 to everyone in the conversation).
+49. **Custom feeds = NIP-90 content discovery.** Services announce themselves (NIP-89 kind 31990 with `k` 5300); opening one signs a kind-5300 request, and the notes in its kind-6300 answer show in its order. Sigil never pays for a feed: one that asks for payment says so.
 
