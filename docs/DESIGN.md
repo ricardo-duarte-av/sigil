@@ -259,4 +259,4 @@ The names match the other apps, so the setup is the same:
 30. **Groups = NIP-29, relay-based.** The account's groups are its kind-10009 list; each group's name and picture come from its relay (kind 39000), and its chat (kind 9, `h` tag) is fetched from and sent to that relay only. Joining (kind 9021) adds the group to the list; the relay decides who may post. Moderated communities (NIP-72) aren't supported.
 31. **Several accounts.** Only one is signed in at a time; the others are parked: their profile in DataStore, their built-in key or bunker key still Keystore-sealed but under a per-account alias. Switching clears opened messages (they're re-fetched and reopened for the new account); the NWC wallet stays device-wide.
 32. **Wallet balance and history** come from the NWC wallet (`get_balance`, `list_transactions`) when it allows them.
-
+33. **Home switches feeds with primary tabs** (Following / Reads / Global, pinned under the top bar, swipe between them); lists and hashtags stay chips above the feed, and while one is shown no tab is marked. Choices in Settings are single-choice segmented buttons.
