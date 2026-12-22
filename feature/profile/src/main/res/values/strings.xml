@@ -168,4 +168,7 @@
     </plurals>
     <string name="profile_switch_account">Switch account</string>
     <string name="profile_report">Report</string>
+    <string name="settings_links">Links</string>
+    <string name="settings_links_open">Open Nostr web links in Sigil</string>
+    <string name="settings_links_hint">Links from njump.me, primal.net, snort.social and other Nostr sites open here once you turn on \"Open supported links\" and add them on this page.</string>
 </resources>

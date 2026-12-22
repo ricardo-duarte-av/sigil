@@ -22,6 +22,9 @@ import kotlinx.serialization.Serializable
     val replyTo: String? = null,
     val quote: String? = null,
     val quoteAuthor: String? = null,
+    /** Text and media (content URIs) shared from another app. */
+    val sharedText: String? = null,
+    val sharedMedia: List<String> = emptyList(),
 ) : NavKey
 
 /** The built-in key's backup and removal. */

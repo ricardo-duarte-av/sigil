@@ -75,6 +75,8 @@ class ComposeViewModel
         @Assisted("replyTo") private val replyTo: String?,
         @Assisted("quote") quote: String?,
         @Assisted("quoteAuthor") quoteAuthor: String?,
+        @Assisted("sharedText") sharedText: String?,
+        @Assisted("sharedMedia") sharedMedia: List<String>,
         repository: NostrRepository,
         accounts: AccountStore,
         private val actions: NostrActions,
@@ -83,7 +85,7 @@ class ComposeViewModel
         /** A quote starts as the quoted note's `nostr:` link below an empty line, cursor on top. */
         val text =
             TextFieldState(
-                initialText = quote?.let { "\n\nnostr:" + nevent(it, quoteAuthor) }.orEmpty(),
+                initialText = sharedText ?: quote?.let { "\n\nnostr:" + nevent(it, quoteAuthor) }.orEmpty(),
                 initialSelection = TextRange.Zero,
             )
         private val sending = MutableStateFlow(false)
@@ -108,6 +110,11 @@ class ComposeViewModel
             ) { parent, account, sending, attachments ->
                 ComposeState(parent, canWrite = account?.canSign == true, sending = sending, attachments = attachments)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ComposeState())
+
+        init {
+            // Shared photos and videos upload at once, while the sharing app's grant to read them lasts.
+            if (sharedMedia.isNotEmpty()) attach(sharedMedia.map(Uri::parse))
+        }
 
         /** Uploads [uris] to Blossom; each URL goes into the text as its upload finishes. */
         fun attach(uris: List<Uri>) {
@@ -225,6 +232,8 @@ class ComposeViewModel
                 @Assisted("replyTo") replyTo: String?,
                 @Assisted("quote") quote: String?,
                 @Assisted("quoteAuthor") quoteAuthor: String?,
+                @Assisted("sharedText") sharedText: String?,
+                @Assisted("sharedMedia") sharedMedia: List<String>,
             ): ComposeViewModel
         }
 

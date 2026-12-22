@@ -129,6 +129,7 @@ fun SettingsRoute(
             item(key = "notifications") { NotificationSettings(values, update) }
             item(key = "privacy") { Privacy(values, update) }
             item(key = "language") { Language() }
+            item(key = "links") { WebLinks() }
         }
     }
 }
@@ -480,6 +481,30 @@ private fun Language() {
             supportingContent = { Text(stringResource(R.string.settings_language_hint)) },
         ) {
             Text(stringResource(R.string.settings_language_open))
+        }
+    }
+}
+
+/**
+ * Nostr web apps' links (njump.me, primal.net…) can't be verified as Sigil's, so Android opens them
+ * here only once the user adds them on its *Open by default* page (Android 12+).
+ */
+@Composable
+private fun WebLinks() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val context = LocalContext.current
+    Column {
+        Section(stringResource(R.string.settings_links))
+        ListItem(
+            onClick = {
+                context.startActivity(
+                    Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS)
+                        .setData(Uri.fromParts("package", context.packageName, null)),
+                )
+            },
+            supportingContent = { Text(stringResource(R.string.settings_links_hint)) },
+        ) {
+            Text(stringResource(R.string.settings_links_open))
         }
     }
 }

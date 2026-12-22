@@ -172,4 +172,7 @@
     </plurals>
     <string name="profile_switch_account">Mudar de conta</string>
     <string name="profile_report">Denunciar</string>
+    <string name="settings_links">Ligações</string>
+    <string name="settings_links_open">Abrir ligações Nostr da web no Sigil</string>
+    <string name="settings_links_hint">As ligações do njump.me, primal.net, snort.social e outros sites Nostr abrem aqui depois de ativar \"Abrir links suportados\" e de os adicionar nesta página.</string>
 </resources>

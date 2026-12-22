@@ -37,6 +37,39 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="nostr" />
             </intent-filter>
+            <!-- Nostr web apps' links (njump.me/npub…, primal.net/e/…). These domains can't be verified
+                 for Sigil, so Android opens them here only once the user adds them under Open by default. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="njump.me" />
+                <data android:host="primal.net" />
+                <data android:host="snort.social" />
+                <data android:host="iris.to" />
+                <data android:host="coracle.social" />
+                <data android:host="nostr.band" />
+                <data android:host="yakihonne.com" />
+                <data android:host="habla.news" />
+                <data android:host="highlighter.com" />
+                <data android:host="nostrudel.ninja" />
+                <data android:host="damus.io" />
+            </intent-filter>
+            <!-- Text, photos and videos shared from other apps start a note. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
             <!-- NIP-47: a wallet app hands over a Nostr Wallet Connect URI. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

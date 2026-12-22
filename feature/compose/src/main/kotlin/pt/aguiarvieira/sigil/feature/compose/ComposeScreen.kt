@@ -86,9 +86,11 @@ fun ComposeRoute(
     quoteAuthor: String?,
     onDone: (message: String?) -> Unit,
     modifier: Modifier = Modifier,
+    sharedText: String? = null,
+    sharedMedia: List<String> = emptyList(),
     viewModel: ComposeViewModel =
-        hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(key = "$replyTo/$quote") {
-            it.create(replyTo, quote, quoteAuthor)
+        hiltViewModel<ComposeViewModel, ComposeViewModel.Factory>(key = "$replyTo/$quote/${sharedMedia.hashCode()}") {
+            it.create(replyTo, quote, quoteAuthor, sharedText, sharedMedia)
         },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

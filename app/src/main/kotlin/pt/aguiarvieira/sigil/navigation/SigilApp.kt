@@ -434,6 +434,8 @@ private fun Shell(
                             replyTo = key.replyTo,
                             quote = key.quote,
                             quoteAuthor = key.quoteAuthor,
+                            sharedText = key.sharedText,
+                            sharedMedia = key.sharedMedia,
                             onDone = { message ->
                                 back()
                                 message?.let(notify)
@@ -478,6 +480,13 @@ private fun NavBackStack<NavKey>.open(target: LaunchTarget) {
         is LaunchTarget.Article -> {
             add(ArticleKey(target.pubkey, target.d))
         }
+
+        is LaunchTarget.Share -> {
+            add(ComposeKey(sharedText = target.text, sharedMedia = target.media))
+        }
+
+        // MainActivity hands these to the browser; they never reach here.
+        is LaunchTarget.Browser -> {}
     }
 }
 

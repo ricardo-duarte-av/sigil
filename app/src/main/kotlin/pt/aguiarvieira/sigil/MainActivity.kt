@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
         }
         WindowCompat.enableEdgeToEdge(window)
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) launch.value = LaunchTarget.from(intent)
+        if (savedInstanceState == null) open(LaunchTarget.from(intent))
         setContent {
             val settings = root.settings.collectAsStateWithLifecycle().value ?: SettingsValues()
             SigilTheme(
@@ -83,6 +84,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        launch.value = LaunchTarget.from(intent)
+        open(LaunchTarget.from(intent))
+    }
+
+    /** Shows [target], except a web link Sigil can't read, which goes on to the default browser. */
+    private fun open(target: LaunchTarget?) {
+        if (target !is LaunchTarget.Browser) {
+            launch.value = target
+            return
+        }
+        val browser =
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).apply {
+                data = target.url.toUri()
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        runCatching { startActivity(browser) }
     }
 }
