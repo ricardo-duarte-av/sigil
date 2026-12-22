@@ -27,7 +27,6 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -56,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
@@ -245,7 +245,7 @@ private fun EmptyFeed(
                 }
             }
         } else if (state.loading) {
-            LoadingIndicator(Modifier.size(64.dp))
+            SigilLoadingIndicator(Modifier.size(64.dp))
         } else {
             val message =
                 if (state.feed == Feed.Following) R.string.feed_empty_following else R.string.feed_empty_global

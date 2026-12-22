@@ -28,7 +28,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -56,6 +55,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
@@ -130,7 +130,13 @@ fun EditProfileRoute(
                 ExtendedFloatingActionButton(
                     onClick = viewModel::save,
                     icon = {
-                        if (state.saving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.Check, null)
+                        if (state.saving) {
+                            SigilLoadingIndicator(
+                                Modifier.size(24.dp)
+                            )
+                        } else {
+                            Icon(Icons.Filled.Check, null)
+                        }
                     },
                     text = { Text(stringResource(R.string.edit_profile_save)) },
                 )
@@ -139,7 +145,7 @@ fun EditProfileRoute(
     ) { padding ->
         if (state.loading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                LoadingIndicator(Modifier.size(64.dp))
+                SigilLoadingIndicator(Modifier.size(64.dp))
             }
             return@Scaffold
         }
@@ -291,7 +297,7 @@ private fun UploadButton(
     onPick: () -> Unit,
 ) {
     if (uploading) {
-        LoadingIndicator(Modifier.size(32.dp))
+        SigilLoadingIndicator(Modifier.size(32.dp))
     } else {
         IconButton(onClick = onPick, enabled = enabled) {
             Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = stringResource(R.string.edit_profile_upload))

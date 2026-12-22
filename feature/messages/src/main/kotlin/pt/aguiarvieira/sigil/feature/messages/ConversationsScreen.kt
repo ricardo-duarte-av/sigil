@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -49,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
 import pt.aguiarvieira.sigil.core.ui.relativeTime
@@ -188,7 +188,7 @@ private fun Notice(
             Text(text, style = MaterialTheme.typography.bodyMedium)
             if (action != null) {
                 FilledTonalButton(onClick = onAction, enabled = !busy, shapes = ButtonDefaults.shapes()) {
-                    if (busy) LoadingIndicator(Modifier.size(20.dp)) else Text(action)
+                    if (busy) SigilLoadingIndicator(Modifier.size(20.dp)) else Text(action)
                 }
             }
         }
@@ -200,7 +200,7 @@ private fun Notice(
 private fun Empty(syncing: Boolean) {
     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
         if (syncing) {
-            LoadingIndicator(Modifier.size(64.dp))
+            SigilLoadingIndicator(Modifier.size(64.dp))
         } else {
             Text(
                 stringResource(R.string.messages_empty),

@@ -1,16 +1,26 @@
 package pt.aguiarvieira.sigil.navigation
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -24,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +115,20 @@ fun SigilApp(
     }
 }
 
+/** The empty detail pane beside a list on wide windows, before anything is opened. */
+@Composable
+private fun DetailPlaceholder(text: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(32.dp),
+        )
+    }
+}
+
 /** Where screens can send the user, shared by every route. */
 private class Routes(
     val openNote: (String, PublicKey?) -> Unit,
@@ -114,6 +140,7 @@ private class Routes(
 )
 
 @Suppress("LongMethod") // The app's one wiring point: every route meets here.
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun Shell(
     backStack: NavBackStack<NavKey>,
@@ -168,9 +195,30 @@ private fun Shell(
             }
         },
     ) {
+        // Wide windows (tablets, unfolded foldables): lists on the left, the opened note or chat beside.
+        val listDetail = rememberListDetailSceneStrategy<NavKey>()
+        val pickNote = stringResource(R.string.detail_pick_note)
+        val pickChat = stringResource(R.string.detail_pick_chat)
+        val notesList = ListDetailSceneStrategy.listPane { DetailPlaceholder(pickNote) }
+        val chatsList = ListDetailSceneStrategy.listPane { DetailPlaceholder(pickChat) }
+        val detail = ListDetailSceneStrategy.detailPane()
+        // Expressive motion: pushes slide in on the spatial spring, tab switches only fade through.
+        val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         NavDisplay(
             backStack = backStack,
             onBack = back,
+            sceneStrategies = listOf(listDetail),
+            transitionSpec = {
+                if (targetState.entries.size <= 1 && initialState.entries.size <= 1 && backStack.size <= 1) {
+                    fadeIn(fade) togetherWith fadeOut(fade)
+                } else {
+                    (slideInHorizontally(slide) { it / SLIDE_FRACTION } + fadeIn(fade)) togetherWith fadeOut(fade)
+                }
+            },
+            popTransitionSpec = {
+                fadeIn(fade) togetherWith (slideOutHorizontally(slide) { it / SLIDE_FRACTION } + fadeOut(fade))
+            },
             entryDecorators =
                 listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
@@ -178,7 +226,7 @@ private fun Shell(
                 ),
             entryProvider =
                 entryProvider {
-                    entry<HomeKey> {
+                    entry<HomeKey>(metadata = notesList) {
                         HomeRoute(
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
@@ -192,7 +240,7 @@ private fun Shell(
                             onQuote = quote,
                         )
                     }
-                    entry<ExploreKey> {
+                    entry<ExploreKey>(metadata = notesList) {
                         ExploreRoute(
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
@@ -200,7 +248,7 @@ private fun Shell(
                             onQuote = quote
                         )
                     }
-                    entry<MessagesKey> {
+                    entry<MessagesKey>(metadata = chatsList) {
                         ConversationsRoute(
                             onOpenChat = { backStack.add(ChatKey(it)) },
                             onNewChat = { backStack.add(NewChatKey) },
@@ -208,7 +256,9 @@ private fun Shell(
                         )
                     }
                     entry<InboxKey> { InboxRoute(onBack = back) }
-                    entry<ChatKey> { key -> ChatRoute(room = key.room, onBack = back, onOpenProfile = openProfile) }
+                    entry<ChatKey>(
+                        metadata = detail
+                    ) { key -> ChatRoute(room = key.room, onBack = back, onOpenProfile = openProfile) }
                     entry<NewChatKey> {
                         NewChatRoute(
                             onBack = back,
@@ -218,7 +268,7 @@ private fun Shell(
                             },
                         )
                     }
-                    entry<NotificationsKey> {
+                    entry<NotificationsKey>(metadata = notesList) {
                         val context = LocalContext.current
                         NotificationsRoute(
                             onOpenNote = openNote,
@@ -226,7 +276,7 @@ private fun Shell(
                             onTestBackground = { SyncWorker.testSoon(context) },
                         )
                     }
-                    entry<ProfileKey> {
+                    entry<ProfileKey>(metadata = notesList) {
                         ProfileRoute(
                             key = account,
                             onBack = null,
@@ -240,7 +290,7 @@ private fun Shell(
                             onOpenMuteList = { backStack.add(MutedKey) },
                         )
                     }
-                    entry<NoteKey> { key ->
+                    entry<NoteKey>(metadata = detail) { key ->
                         ThreadRoute(
                             noteId = key.id,
                             author = key.author,
@@ -251,7 +301,7 @@ private fun Shell(
                             onQuote = quote,
                         )
                     }
-                    entry<UserKey> { key ->
+                    entry<UserKey>(metadata = notesList) { key ->
                         PublicKey.parse(key.pubkey)?.let {
                             ProfileRoute(
                                 key = it,
@@ -289,6 +339,7 @@ private fun Shell(
 
 private val SNACKBAR_LIFT = 88.dp
 private const val MAX_BADGE = 99
+private const val SLIDE_FRACTION = 4
 
 /** Notification taps land on their tab (and conversation); links open on top of where the user is. */
 private fun NavBackStack<NavKey>.open(target: LaunchTarget) {

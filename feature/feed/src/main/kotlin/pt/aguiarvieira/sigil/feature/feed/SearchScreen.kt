@@ -18,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
@@ -41,6 +40,7 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.search.SearchTarget
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
@@ -122,7 +122,7 @@ fun ExploreRoute(
                 item(key = "status") {
                     if (state.searching) {
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            LoadingIndicator(Modifier.size(56.dp))
+                            SigilLoadingIndicator(Modifier.size(56.dp))
                         }
                     } else {
                         Message(stringResource(R.string.search_nothing, state.query))

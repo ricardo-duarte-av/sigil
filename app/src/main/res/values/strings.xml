@@ -27,4 +27,6 @@
         <item quantity="one">%1$d repost</item>
         <item quantity="other">%1$d reposts</item>
     </plurals>
+    <string name="detail_pick_note">Open a note to read it here</string>
+    <string name="detail_pick_chat">Pick a conversation</string>
 </resources>

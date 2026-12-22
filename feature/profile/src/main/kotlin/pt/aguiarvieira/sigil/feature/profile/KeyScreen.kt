@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 
 /**
@@ -162,7 +162,13 @@ private fun BackupForm(
         modifier = Modifier.fillMaxWidth(),
     )
     FilledTonalButton(onClick = onCreate, enabled = !state.working, shapes = ButtonDefaults.shapes()) {
-        if (state.working) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.key_backup_create))
+        if (state.working) {
+            SigilLoadingIndicator(
+                Modifier.size(24.dp)
+            )
+        } else {
+            Text(stringResource(R.string.key_backup_create))
+        }
     }
 }
 

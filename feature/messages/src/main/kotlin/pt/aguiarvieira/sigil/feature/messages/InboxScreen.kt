@@ -32,7 +32,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import pt.aguiarvieira.sigil.core.relay.RelayState
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
@@ -121,7 +121,7 @@ fun InboxRoute(
                     onClick = viewModel::save,
                     icon = {
                         if (state.saving) {
-                            LoadingIndicator(
+                            SigilLoadingIndicator(
                                 Modifier.size(24.dp)
                             )
                         } else {

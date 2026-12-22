@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -58,6 +57,7 @@ import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.notifications.Notification
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.relativeTime
@@ -142,7 +142,7 @@ fun NotificationsRoute(
 private fun Empty(loading: Boolean) {
     Box(Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
         if (loading) {
-            LoadingIndicator(Modifier.size(64.dp))
+            SigilLoadingIndicator(Modifier.size(64.dp))
         } else {
             Text(
                 stringResource(R.string.notifications_empty),

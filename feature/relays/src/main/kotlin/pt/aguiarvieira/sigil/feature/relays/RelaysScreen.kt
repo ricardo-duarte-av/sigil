@@ -33,7 +33,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -56,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import pt.aguiarvieira.sigil.core.relay.RelayState
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
@@ -115,7 +115,13 @@ fun RelaysRoute(
                 ExtendedFloatingActionButton(
                     onClick = viewModel::save,
                     icon = {
-                        if (state.saving) LoadingIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.Check, null)
+                        if (state.saving) {
+                            SigilLoadingIndicator(
+                                Modifier.size(24.dp)
+                            )
+                        } else {
+                            Icon(Icons.Filled.Check, null)
+                        }
                     },
                     text = { Text(stringResource(R.string.relays_save)) },
                 )

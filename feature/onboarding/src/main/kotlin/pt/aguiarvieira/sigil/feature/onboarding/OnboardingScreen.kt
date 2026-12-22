@@ -32,7 +32,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import pt.aguiarvieira.sigil.core.data.account.ImportError
 import pt.aguiarvieira.sigil.core.designsystem.component.MorphShape
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 
 /** First run: sign in with a NIP-55 signer app, or browse read-only with a public key. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -282,7 +282,7 @@ private fun Continue(
     onClick: () -> Unit,
 ) {
     Button(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
-        if (busy) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.onboarding_continue))
+        if (busy) SigilLoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.onboarding_continue))
     }
 }
 

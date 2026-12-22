@@ -28,7 +28,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
@@ -163,7 +163,7 @@ fun ComposeRoute(
                     ) {
                         AnimatedContent(state.sending, label = "post") { sending ->
                             if (sending) {
-                                LoadingIndicator(Modifier.size(LOADING_SIZE), color = LocalContentColor.current)
+                                SigilLoadingIndicator(Modifier.size(LOADING_SIZE), color = LocalContentColor.current)
                             } else {
                                 Text(stringResource(R.string.compose_post))
                             }
@@ -252,7 +252,7 @@ private fun Attachments(
                     )
                     when {
                         attachment.uploading -> {
-                            LoadingIndicator(Modifier.size(LOADING_SIZE))
+                            SigilLoadingIndicator(Modifier.size(LOADING_SIZE))
                         }
 
                         attachment.failure != null -> {
