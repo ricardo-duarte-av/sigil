@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -143,6 +144,7 @@ fun rememberNoteInteractions(
 internal fun NoteActionRow(
     note: Note,
     interactions: NoteInteractions,
+    onTranslate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reaction = interactions.reactions[note.id]
@@ -205,7 +207,7 @@ internal fun NoteActionRow(
                 },
         )
         ZapButton(note, zapped = note.id in interactions.zapped, sats = interactions.zapSats[note.id] ?: 0)
-        MoreMenu(note, interactions)
+        MoreMenu(note, interactions, onTranslate)
     }
     if (picking) {
         ReactionSheet(
@@ -333,6 +335,7 @@ private class MenuEntry(
 private fun MoreMenu(
     note: Note,
     interactions: NoteInteractions,
+    onTranslate: () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -375,6 +378,7 @@ private fun MoreMenu(
                 },
             )
             add(MenuEntry(stringResource(R.string.action_copy_text), Icons.Outlined.ContentCopy) { copy(note.content) })
+            add(MenuEntry(stringResource(R.string.action_translate), Icons.Outlined.Translate, onTranslate))
             if (own) {
                 add(
                     MenuEntry(stringResource(R.string.action_delete), Icons.Outlined.Delete) { confirmDelete = true }

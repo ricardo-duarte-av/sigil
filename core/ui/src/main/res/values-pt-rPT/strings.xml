@@ -97,4 +97,8 @@
     <string name="report_send">Denunciar</string>
     <string name="report_sent">Denúncia enviada. Obrigado.</string>
     <string name="report_close">Fechar</string>
+    <string name="action_translate">Traduzir</string>
+    <string name="translated_from">Traduzido de %1$s</string>
+    <string name="translate_not_needed">Isto já está no seu idioma, ou o Sigil não consegue identificar o idioma.</string>
+    <string name="translate_failed">Não foi possível traduzir: o modelo do idioma pode ainda ter de ser transferido.</string>
 </resources>

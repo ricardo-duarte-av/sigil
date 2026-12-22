@@ -23,12 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -54,6 +56,8 @@ fun NoteCard(
         color = with(MaterialTheme.colorScheme) { if (emphasized) surfaceContainerHigh else surfaceContainerLow },
         onClick = { shown?.let { onOpenNote(it.id, it.author) } },
     ) {
+        val translation = rememberNoteTranslation(shown?.content.orEmpty())
+        val scope = rememberCoroutineScope()
         Column(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -82,9 +86,10 @@ fun NoteCard(
                     )
                 }
                 if (shown.poll != null) PollView(shown)
+                TranslationView(translation)
                 if (emphasized) ReactionTallies(shown.id)
             }
-            Footer(shown, interactions)
+            Footer(shown, interactions, onTranslate = { scope.launch { translation.run() } })
         }
     }
 }
@@ -94,9 +99,10 @@ fun NoteCard(
 private fun Footer(
     note: Note?,
     interactions: NoteInteractions?,
+    onTranslate: () -> Unit,
 ) {
     if (note != null && interactions != null) {
-        NoteActionRow(note, interactions, Modifier.padding(bottom = 4.dp))
+        NoteActionRow(note, interactions, onTranslate, Modifier.padding(bottom = 4.dp))
     } else {
         Spacer(Modifier.height(6.dp))
     }
