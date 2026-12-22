@@ -21,6 +21,11 @@ sealed interface ContentPart {
         val url: String,
     ) : ContentPart
 
+    /** A video URL: shown as a player, not as text. */
+    data class Video(
+        val url: String,
+    ) : ContentPart
+
     /** NIP-21/27 `nostr:npub…` / `nostr:nprofile…`. */
     data class Mention(
         val key: PublicKey,
@@ -42,24 +47,33 @@ object NostrContent {
             """(nostr:(?:npub1|nprofile1|note1|nevent1)[02-9ac-hj-np-z]+)|(https?://[^\s<>"]+[^\s<>".,;:!?)\]'])""",
             RegexOption.IGNORE_CASE,
         )
-    private val IMAGE = Regex("""\.(?:jpe?g|png|gif|webp|avif)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
+    private val IMAGE = Regex("""\.(?:jpe?g|png|gif|webp|avif|heic)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
+    private val VIDEO = Regex("""\.(?:mp4|webm|mov|m4v|m3u8)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
 
-    fun parse(content: String): List<ContentPart> {
+    /**
+     * [media] (the note's `imeta`) tells what a URL is when its name doesn't: Blossom URLs, for
+     * one, are often a bare hash.
+     */
+    fun parse(
+        content: String,
+        media: Map<String, MediaMeta> = emptyMap(),
+    ): List<ContentPart> {
         val parts = mutableListOf<ContentPart>()
         var cursor = 0
         TOKEN.findAll(content).forEach { match ->
             if (match.range.first > cursor) parts += ContentPart.Text(content.substring(cursor, match.range.first))
-            parts += token(match.value)
+            parts += token(match.value, media)
             cursor = match.range.last + 1
         }
         if (cursor < content.length) parts += ContentPart.Text(content.substring(cursor))
         return merge(parts)
     }
 
-    private fun token(raw: String): ContentPart {
-        if (!raw.startsWith("nostr:", ignoreCase = true)) {
-            return if (IMAGE.containsMatchIn(raw)) ContentPart.Image(raw) else ContentPart.Link(raw)
-        }
+    private fun token(
+        raw: String,
+        media: Map<String, MediaMeta>,
+    ): ContentPart {
+        if (!raw.startsWith("nostr:", ignoreCase = true)) return web(raw, media[raw])
         val entity = runCatching { Nip19Parser.uriToRoute(raw)?.entity }.getOrNull()
         return when (entity) {
             is NPub -> PublicKey.parse(entity.hex)?.let { ContentPart.Mention(it, raw) }
@@ -69,6 +83,18 @@ object NostrContent {
             else -> null
         } ?: ContentPart.Text(raw)
     }
+
+    private fun web(
+        url: String,
+        meta: MediaMeta?,
+    ): ContentPart =
+        when {
+            meta?.isVideo == true -> ContentPart.Video(url)
+            meta?.isImage == true -> ContentPart.Image(url)
+            VIDEO.containsMatchIn(url) -> ContentPart.Video(url)
+            IMAGE.containsMatchIn(url) -> ContentPart.Image(url)
+            else -> ContentPart.Link(url)
+        }
 
     /** Joins neighbouring text parts (a token that failed to decode falls back to text). */
     private fun merge(parts: List<ContentPart>): List<ContentPart> =

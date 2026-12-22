@@ -16,4 +16,11 @@
     <string name="message_queued">No relay answered. It\'s queued and will be retried.</string>
     <string name="message_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
     <string name="message_reposted">Reposted</string>
+    <string name="content_warning">Content warning</string>
+    <string name="content_warning_reason">Content warning: %1$s</string>
+    <string name="content_warning_show">Show</string>
+    <string name="media_play">Play video</string>
+    <string name="media_open">Open media</string>
+    <string name="media_close">Close</string>
+    <string name="media_position">%1$d of %2$d</string>
 </resources>

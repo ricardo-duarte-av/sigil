@@ -73,6 +73,8 @@ fun NoteCard(
                     onOpenNote = onOpenNote,
                     style = with(MaterialTheme.typography) { if (emphasized) bodyLargeEmphasized else bodyLarge },
                     maxLines = if (emphasized) Int.MAX_VALUE else COLLAPSED_LINES,
+                    media = shown.media,
+                    contentWarning = shown.contentWarning,
                 )
             }
             Footer(shown, interactions)
