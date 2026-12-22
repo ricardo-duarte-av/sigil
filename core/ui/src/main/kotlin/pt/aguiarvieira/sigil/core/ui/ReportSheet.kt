@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthTrim
@@ -145,7 +146,7 @@ fun ReportSheet(
                 state = comment,
                 label = { Text(stringResource(R.string.report_comment)) },
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
-                inputTransformation = maxLengthTrim(COMMENT_MAX),
+                inputTransformation = InputTransformation.maxLengthTrim(COMMENT_MAX),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
