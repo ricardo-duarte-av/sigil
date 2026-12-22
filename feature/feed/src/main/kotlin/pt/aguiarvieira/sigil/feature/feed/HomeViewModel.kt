@@ -61,7 +61,7 @@ class HomeViewModel
         private val refresh: NostrRefresh,
     ) : ViewModel() {
         private val account = accounts.account.map { it?.key }.distinctUntilChanged()
-        private val feed = MutableStateFlow(Feed.Following)
+        private val feed = MutableStateFlow<Feed>(Feed.Following)
         private val limit = MutableStateFlow(PAGE)
         private val status = MutableStateFlow(Status())
 
