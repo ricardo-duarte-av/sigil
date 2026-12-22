@@ -71,3 +71,6 @@ import kotlinx.serialization.Serializable
     val author: String,
     val d: String,
 ) : NavKey
+
+/** The connected wallet's balance and history. */
+@Serializable data object WalletKey : NavKey

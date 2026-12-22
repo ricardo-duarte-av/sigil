@@ -143,4 +143,18 @@
     <string name="settings_privacy">Privacidade</string>
     <string name="settings_private_mutes">Manter os novos silenciamentos privados</string>
     <string name="settings_private_mutes_hint">Quem silencia fica cifrado na sua lista, e só as suas apps o conseguem ler. As apps que não leem silenciamentos privados não os aplicam.</string>
+    <string name="wallet_title">Carteira</string>
+    <string name="wallet_sats">sats</string>
+    <string name="wallet_balance_failed">A carteira não partilhou o saldo: %1$s</string>
+    <string name="wallet_history_failed">A carteira não partilhou o histórico: %1$s</string>
+    <string name="wallet_history_empty">Ainda não há pagamentos.</string>
+    <string name="wallet_received">Recebido</string>
+    <string name="wallet_sent">Enviado</string>
+    <string name="wallet_pending">pendente</string>
+    <plurals name="wallet_amount">
+        <item quantity="one">%d sat</item>
+        <item quantity="many">%d sats</item>
+        <item quantity="other">%d sats</item>
+    </plurals>
+    <string name="settings_wallet_open">Saldo e histórico</string>
 </resources>

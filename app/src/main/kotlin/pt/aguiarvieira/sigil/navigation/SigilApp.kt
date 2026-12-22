@@ -77,6 +77,7 @@ import pt.aguiarvieira.sigil.feature.profile.KeyRoute
 import pt.aguiarvieira.sigil.feature.profile.MutedRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.profile.SettingsRoute
+import pt.aguiarvieira.sigil.feature.profile.WalletRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
 
@@ -403,9 +404,11 @@ private fun Shell(
                         SettingsRoute(
                             onBack = back,
                             onChangeSigner = { backStack.add(ChangeSignerKey) },
+                            onOpenWallet = { backStack.add(WalletKey) },
                             walletUri = key.walletUri,
                         )
                     }
+                    entry<WalletKey> { WalletRoute(onBack = back) }
                     entry<ChangeSignerKey> { OnboardingRoute(changeSigner = true, onBack = back) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(

@@ -71,6 +71,7 @@ import pt.aguiarvieira.sigil.core.data.settings.ThemeMode
 fun SettingsRoute(
     onBack: () -> Unit,
     onChangeSigner: () -> Unit,
+    onOpenWallet: () -> Unit,
     modifier: Modifier = Modifier,
     walletUri: String? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -121,6 +122,7 @@ fun SettingsRoute(
                     walletUri = viewModel.walletUri,
                     onConnect = { viewModel.connectWallet() },
                     onDisconnect = viewModel::disconnectWallet,
+                    onOpenWallet = onOpenWallet,
                 )
             }
             item(key = "notifications") { NotificationSettings(values, update) }
@@ -365,6 +367,7 @@ private fun Zaps(
     walletUri: TextFieldState,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
+    onOpenWallet: () -> Unit,
 ) {
     Column {
         Section(stringResource(R.string.settings_zaps))
@@ -382,8 +385,13 @@ private fun Zaps(
                     stringResource(R.string.settings_wallet_connected, wallet.lud16 ?: wallet.relay),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedButton(onClick = onDisconnect, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.settings_wallet_disconnect))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = onOpenWallet, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(R.string.settings_wallet_open))
+                    }
+                    OutlinedButton(onClick = onDisconnect, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(R.string.settings_wallet_disconnect))
+                    }
                 }
             } else {
                 Text(

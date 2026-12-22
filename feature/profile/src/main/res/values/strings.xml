@@ -141,4 +141,17 @@
     <string name="settings_privacy">Privacy</string>
     <string name="settings_private_mutes">Keep new mutes private</string>
     <string name="settings_private_mutes_hint">Who you mute is encrypted in your mute list, so only your own apps can read it. Apps that don\'t read private mutes won\'t apply them.</string>
+    <string name="wallet_title">Wallet</string>
+    <string name="wallet_sats">sats</string>
+    <string name="wallet_balance_failed">The wallet didn\'t share its balance: %1$s</string>
+    <string name="wallet_history_failed">The wallet didn\'t share its history: %1$s</string>
+    <string name="wallet_history_empty">No payments yet.</string>
+    <string name="wallet_received">Received</string>
+    <string name="wallet_sent">Sent</string>
+    <string name="wallet_pending">pending</string>
+    <plurals name="wallet_amount">
+        <item quantity="one">%d sat</item>
+        <item quantity="other">%d sats</item>
+    </plurals>
+    <string name="settings_wallet_open">Balance and history</string>
 </resources>
