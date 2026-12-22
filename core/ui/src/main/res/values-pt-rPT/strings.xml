@@ -71,4 +71,14 @@
     </plurals>
     <string name="highlight_from_note">De uma nota</string>
     <string name="highlight_from_article">De um artigo</string>
+    <string name="accounts_title">Contas</string>
+    <string name="accounts_saved">As suas contas neste dispositivo</string>
+    <string name="accounts_current">Com sessão iniciada</string>
+    <string name="accounts_remove">Remover deste dispositivo</string>
+    <string name="accounts_add">Adicionar uma conta</string>
+    <string name="accounts_add_hint">Esta fica à espera aqui, com as chaves. As mensagens abertas voltam a ser obtidas depois de mudar.</string>
+    <string name="accounts_read_only">Só de leitura</string>
+    <string name="accounts_local">Chave guardada pelo Sigil</string>
+    <string name="accounts_external">App de assinatura</string>
+    <string name="accounts_bunker">Assinante remoto</string>
 </resources>

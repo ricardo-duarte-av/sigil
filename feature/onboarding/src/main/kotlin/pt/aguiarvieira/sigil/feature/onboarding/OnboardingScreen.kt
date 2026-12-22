@@ -68,6 +68,7 @@ import pt.aguiarvieira.sigil.core.data.account.Nip55
 import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.designsystem.component.MorphShape
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
+import pt.aguiarvieira.sigil.core.ui.SavedAccounts
 
 /**
  * First run: where the account's key lives. A signer app (NIP-55), a key kept by Sigil, a remote
@@ -102,6 +103,7 @@ fun OnboardingRoute(
                 ChangeHeader(changing?.signer)
             } else {
                 WelcomeHeader()
+                SavedAccounts()
             }
             // Changing waits for the account, so every way in knows which key it must give. It leaves
             // out the current way, a new account and read-only (which would drop the key), and a

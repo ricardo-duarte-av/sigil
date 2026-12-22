@@ -170,4 +170,5 @@
         <item quantity="many">%d pessoas</item>
         <item quantity="other">%d pessoas</item>
     </plurals>
+    <string name="profile_switch_account">Mudar de conta</string>
 </resources>

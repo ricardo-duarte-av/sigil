@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -91,6 +92,7 @@ import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.AccountsSheet
 import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
 import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
@@ -259,6 +261,8 @@ private fun OwnActions(
     onSignOut: () -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
+    var switching by rememberSaveable { mutableStateOf(false) }
+    if (switching) AccountsSheet(onDismiss = { switching = false })
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         FilledTonalIconButton(onClick = onOpenBookmarks) {
             Icon(Icons.Outlined.BookmarkBorder, stringResource(R.string.bookmarks_title))
@@ -300,6 +304,15 @@ private fun OwnActions(
                         },
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_switch_account)) },
+                    leadingIcon = { Icon(Icons.Outlined.SwitchAccount, null) },
+                    shape = MenuDefaults.middleItemShape,
+                    onClick = {
+                        menu = false
+                        switching = true
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sign_out)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) },

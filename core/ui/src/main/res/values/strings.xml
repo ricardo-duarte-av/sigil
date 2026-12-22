@@ -69,4 +69,14 @@
     </plurals>
     <string name="highlight_from_note">From a note</string>
     <string name="highlight_from_article">From an article</string>
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_saved">Your accounts on this device</string>
+    <string name="accounts_current">Signed in</string>
+    <string name="accounts_remove">Remove from this device</string>
+    <string name="accounts_add">Add an account</string>
+    <string name="accounts_add_hint">This one waits here, keys and all. Opened messages are fetched again after a switch.</string>
+    <string name="accounts_read_only">Read-only</string>
+    <string name="accounts_local">Key kept by Sigil</string>
+    <string name="accounts_external">Signer app</string>
+    <string name="accounts_bunker">Remote signer</string>
 </resources>

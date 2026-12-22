@@ -18,18 +18,26 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** What a sealed key is for; each has its own file and Keystore key. */
-enum class KeySlot(
+class KeySlot private constructor(
     internal val alias: String,
     internal val fileName: String,
 ) {
-    /** The account's own private key (the opt-in built-in key). */
-    Account("sigil_nostr_key", "nostr_key.bin"),
+    companion object {
+        /** The account's own private key (the opt-in built-in key). */
+        val Account = KeySlot("sigil_nostr_key", "nostr_key.bin")
 
-    /** The throwaway NIP-46 client key that talks to a bunker on the account's behalf. */
-    BunkerClient("sigil_bunker_client_key", "bunker_client_key.bin"),
+        /** The throwaway NIP-46 client key that talks to a bunker on the account's behalf. */
+        val BunkerClient = KeySlot("sigil_bunker_client_key", "bunker_client_key.bin")
 
-    /** The NIP-47 Wallet Connect secret: the key that may ask the user's wallet to pay. */
-    Wallet("sigil_nwc_key", "nwc_key.bin"),
+        /** The NIP-47 Wallet Connect secret: the key that may ask the user's wallet to pay. */
+        val Wallet = KeySlot("sigil_nwc_key", "nwc_key.bin")
+
+        /** Where [slot]'s key waits while [pubkey]'s account isn't the signed-in one. */
+        fun parked(
+            slot: KeySlot,
+            pubkey: String,
+        ) = KeySlot("${slot.alias}_$pubkey", "parked_${pubkey}_${slot.fileName}")
+    }
 }
 
 /**
@@ -83,6 +91,23 @@ class LocalKeyStore
             } finally {
                 key.fill(0)
             }
+        }
+
+        /** Seals [from]'s key under [to] instead (re-encrypted with [to]'s own Keystore key). */
+        suspend fun move(
+            from: KeySlot,
+            to: KeySlot,
+        ) {
+            if (!exists(from)) return
+            use(from) { key ->
+                val copy = key.copyOf()
+                try {
+                    save(copy, to)
+                } finally {
+                    copy.fill(0)
+                }
+            }
+            delete(from)
         }
 
         /** Forgets the key for good: the ciphertext and the Keystore key that could open it. */
