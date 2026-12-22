@@ -3,7 +3,7 @@
     <string name="back">Back</string>
     <string name="sign_out">Sign out</string>
     <string name="copy_npub">Copy public key</string>
-    <string name="following_count">%1$d following</string>
+    <string name="following_count">Following %1$d</string>
     <string name="profile_no_notes">No notes from this account have arrived yet.</string>
     <string name="read_only_badge">Read-only</string>
     <string name="follow">Follow</string>
