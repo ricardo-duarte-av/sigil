@@ -7,8 +7,6 @@ import pt.aguiarvieira.sigil.core.nostr.NostrContent
 
 /** The tags a new note carries, from its text and what it replies to. Pure, for testing. */
 object NoteTags {
-    private val HASHTAG = Regex("""(?<![\p{L}\p{N}_&/#])#([\p{L}\p{N}_]{1,64})""")
-
     /** NIP-27 `p` tags for mentions, NIP-18 `q` tags for quoted notes, `t` tags for hashtags. */
     fun forContent(content: String): List<List<String>> {
         val parts = NostrContent.parse(content)
@@ -17,8 +15,8 @@ object NoteTags {
             parts.filterIsInstance<ContentPart.Quote>().map { quote ->
                 listOfNotNull("q", quote.noteId, "", quote.author?.hex)
             }
-        val text = parts.filterIsInstance<ContentPart.Text>().joinToString(" ") { it.text }
-        val hashtags = HASHTAG.findAll(text).map { listOf("t", it.groupValues[1].lowercase()) }.toList()
+        // The parser finds hashtags itself (and not inside words, links or `#123`).
+        val hashtags = parts.filterIsInstance<ContentPart.Hashtag>().map { listOf("t", it.tag) }.distinct()
         return mentions + quotes + hashtags
     }
 
