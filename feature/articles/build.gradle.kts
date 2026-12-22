@@ -11,4 +11,5 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.activity.compose)
 }

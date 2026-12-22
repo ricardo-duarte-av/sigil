@@ -183,10 +183,10 @@ class Communities
             return newest?.tags?.map { it.toList() }.orEmpty()
         }
 
-        private fun relays(authors: List<String> = emptyList()): List<RelayUrl> =
+        private suspend fun relays(authors: List<String> = emptyList()): List<RelayUrl> =
             (DefaultRelays.indexers + DefaultRelays.starters + router.route(authors).keys).distinct()
 
-        private fun where(community: Community): List<RelayUrl> =
+        private suspend fun where(community: Community): List<RelayUrl> =
             (community.relays + relays(listOf(community.ref.owner))).distinct()
 
         companion object {
