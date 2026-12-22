@@ -54,13 +54,25 @@ class SettingsViewModel
 
         private val walletError = MutableStateFlow(false)
 
+        private val permissions = MutableStateFlow<PermissionsAnswer?>(null)
+
         val state: StateFlow<SettingsState> =
-            combine(
-                settings.values,
-                wallet.info,
-                walletError
-            ) { values, info, error -> SettingsState(values, info, error) }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsState())
+            combine(settings.values, wallet.info, walletError, accounts.account, permissions) {
+                values,
+                info,
+                error,
+                account,
+                permissions,
+                ->
+                SettingsState(values, info, error, account, permissions)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsState())
+
+        /** The signer app answered the permissions request with [key] (null: it was dismissed). */
+        fun onPermissionsAnswer(key: String?) {
+            val answered = key?.let(PublicKey::parse) ?: return
+            permissions.value =
+                if (answered == state.value.account?.key) PermissionsAnswer.Sent else PermissionsAnswer.OtherAccount
+        }
 
         init {
             viewModelScope.launch {
