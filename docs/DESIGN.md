@@ -218,8 +218,8 @@ The names match the other apps, so the setup is the same:
 | **M1 – Read** | Relay pool, Room store, login with npub (read-only) / Amber / bunker, home feed, profiles, threads |
 | **M2 – Write** | Compose, reply, react, repost, follow/unfollow, publish queue, NIP-65 outbox |
 | **M2b – Keys & relays** | NIP-42 AUTH, NIP-65 relay list editor, optional built-in key (create / import / NIP-49 backup / move to signer, §3.5), NIP-46 bunker login |
-| **M3 – Messages** | NIP-17 DMs (NIP-44/59) with kind-10050 inbox lists, notifications tab with unread badge, periodic background sync (WorkManager) with system notifications |
-| **M4 – Media & polish** | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts |
+| **M3 – Messages** ✅ | NIP-17 DMs (NIP-44/59) with kind-10050 inbox lists, notifications tab with unread badge, periodic background sync (WorkManager) with system notifications |
+| **M4 – Media & polish** ✅ | Blossom upload, imeta/blurhash, content warnings, mute, search, sigil-shape morph transitions, tablet layouts; plus a profile editor |
 | **v1.0** | Tagged GitHub release. Play internal track once Play is enabled |
 | **v1.x** | Zaps (NIP-57 + NWC), lists, long-form read-only, UnifiedPush |
 
