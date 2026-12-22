@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -96,7 +96,7 @@ internal fun ReactionSheet(
                     state = typed,
                     modifier = Modifier.weight(1f),
                     label = { Text(stringResource(R.string.reaction_other)) },
-                    inputTransformation = InputTransformation.maxLength(MAX_TYPED),
+                    inputTransformation = InputTransformation.maxLengthReject(MAX_TYPED),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     onKeyboardAction = { send() },
