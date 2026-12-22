@@ -8,6 +8,7 @@ import kotlinx.serialization.json.put
 import pt.aguiarvieira.sigil.core.data.Interests
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
+import pt.aguiarvieira.sigil.core.data.PrivateBookmarks
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
 import pt.aguiarvieira.sigil.core.data.Reaction
 import pt.aguiarvieira.sigil.core.data.RelayEntry
@@ -49,6 +50,7 @@ class NostrActions
         private val publisher: Publisher,
         private val refresh: NostrRefresh,
         private val privateMutes: PrivateMutes,
+        private val privateBookmarks: PrivateBookmarks,
         private val settings: Settings,
     ) {
         /**
@@ -160,13 +162,32 @@ class NostrActions
             if (follow) Interests.follow(tags, tag) else Interests.unfollow(tags, tag)
         }
 
-        /** Adds [noteId] to (or removes it from) the account's NIP-51 bookmark list (kind 10003). */
+        /**
+         * Adds [noteId] to (or removes it from) the account's NIP-51 bookmark list (kind 10003): to its
+         * encrypted part when bookmarks are kept private. Removing takes it out of both parts.
+         */
         suspend fun bookmark(
             noteId: String,
             add: Boolean,
-        ) = editList(KIND_BOOKMARKS, bookmarkList) { tags ->
-            val others = tags.filterNot { it.size > 1 && it[0] == "e" && it[1] == noteId }
-            if (add) others + listOf(listOf("e", noteId)) else others
+        ): PublishOutcome {
+            val tag = listOf("e", noteId)
+            val matches = { other: List<String> -> other.size > 1 && other[0] == "e" && other[1] == noteId }
+            val secret = add && settings.values.first().privateBookmarks
+            return editList(
+                KIND_BOOKMARKS,
+                bookmarkList,
+                content = { account, content ->
+                    if (secret) {
+                        privateBookmarks.with(
+                            account,
+                            content,
+                            tag
+                        )
+                    } else {
+                        privateBookmarks.without(account, content, matches)
+                    }
+                },
+            ) { tags -> tags.filterNot(matches) + if (add && !secret) listOf(tag) else emptyList() }
         }
 
         /** Follows [keys] (one or many, as from a follow pack), skipping those already followed. */

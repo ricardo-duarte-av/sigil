@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vitorpamplona.quartz.nip55AndroidSigner.client.NostrSignerExternal
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.PrivateBookmarks
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
@@ -41,6 +43,7 @@ class RootViewModel
         publisher: Publisher,
         settings: Settings,
         private val privateMutes: PrivateMutes,
+        private val privateBookmarks: PrivateBookmarks,
     ) : ViewModel() {
         /** Appearance and the rest; null until first read, so the theme doesn't flash. */
         val settings: StateFlow<SettingsValues?> =
@@ -64,8 +67,15 @@ class RootViewModel
         /** Web pages a NIP-46 bunker wants the user to open to approve a request. */
         val bunkerAuthUrls: Flow<String> = signers.authUrls
 
-        /** Keeps [account]'s private mutes open while collected: from the activity, so a signer app can ask. */
-        suspend fun openPrivateMutes(account: Account) = privateMutes.watch(account)
+        /**
+         * Keeps [account]'s private mutes and bookmarks open while collected: from the activity, so
+         * a signer app can ask.
+         */
+        suspend fun openPrivateMutes(account: Account) =
+            coroutineScope {
+                launch { privateBookmarks.watch(account) }
+                privateMutes.watch(account)
+            }
 
         /** The signer app bridge for [account]: the activity launches its approval intents. */
         fun signerLauncher(account: Account): NostrSignerExternal? = signers.launcherFor(account)

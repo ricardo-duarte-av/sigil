@@ -28,6 +28,7 @@ class NostrRepository
         private val dao: NostrDao,
         accounts: AccountStore,
         privateMutes: PrivateMutes,
+        private val privateBookmarks: PrivateBookmarks,
     ) {
         // ---- Reads ----
 
@@ -160,12 +161,10 @@ class NostrRepository
                 )
             }
 
-        /** The note ids in [account]'s bookmark list, newest bookmark first. */
+        /** The note ids in [account]'s bookmark list, public and private, newest bookmark first. */
         fun bookmarks(account: PublicKey): Flow<List<String>> =
-            dao.bookmarkList(account.hex).map { list ->
-                list
-                    ?.let { EventIngestor.tagsFromJson(it.tags) }
-                    .orEmpty()
+            combine(dao.bookmarkList(account.hex), privateBookmarks.tags(account.hex)) { list, hidden ->
+                (list?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty() + hidden)
                     .filter { it.size > 1 && it[0] == "e" && EventIngestor.isHexKey(it[1]) }
                     .map { it[1] }
                     .distinct()

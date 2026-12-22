@@ -462,6 +462,12 @@ private fun Privacy(
             { on -> update { it.copy(privateMutes = on) } },
             stringResource(R.string.settings_private_mutes_hint),
         )
+        SwitchRow(
+            stringResource(R.string.settings_private_bookmarks),
+            values.privateBookmarks,
+            { on -> update { it.copy(privateBookmarks = on) } },
+            stringResource(R.string.settings_private_bookmarks_hint),
+        )
     }
 }
 

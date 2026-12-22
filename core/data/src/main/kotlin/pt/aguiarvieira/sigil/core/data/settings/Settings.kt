@@ -45,6 +45,8 @@ data class SettingsValues(
     val notifyActivity: Boolean = true,
     /** New mutes go in the mute list's encrypted part, seen only by the account's own clients. */
     val privateMutes: Boolean = true,
+    /** New bookmarks go in the bookmark list's encrypted part, likewise. */
+    val privateBookmarks: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_ZAP_SATS = 21L
@@ -88,6 +90,7 @@ class Settings
                 notifyReplies = flag(NOTIFY_REPLIES, defaults.notifyReplies),
                 notifyActivity = flag(NOTIFY_ACTIVITY, defaults.notifyActivity),
                 privateMutes = flag(PRIVATE_MUTES, defaults.privateMutes),
+                privateBookmarks = flag(PRIVATE_BOOKMARKS, defaults.privateBookmarks),
             )
         }
 
@@ -108,6 +111,7 @@ class Settings
             prefs[NOTIFY_REPLIES] = values.notifyReplies
             prefs[NOTIFY_ACTIVITY] = values.notifyActivity
             prefs[PRIVATE_MUTES] = values.privateMutes
+            prefs[PRIVATE_BOOKMARKS] = values.privateBookmarks
         }
 
         private companion object {
@@ -124,5 +128,6 @@ class Settings
             val NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
             val NOTIFY_ACTIVITY = booleanPreferencesKey("notify_activity")
             val PRIVATE_MUTES = booleanPreferencesKey("private_mutes")
+            val PRIVATE_BOOKMARKS = booleanPreferencesKey("private_bookmarks")
         }
     }

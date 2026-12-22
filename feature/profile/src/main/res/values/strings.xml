@@ -180,4 +180,6 @@
     <string name="status_music">Listening to</string>
     <string name="status_general">Status</string>
     <string name="badge_close">Close</string>
+    <string name="settings_private_bookmarks">Keep new bookmarks private</string>
+    <string name="settings_private_bookmarks_hint">What you bookmark is encrypted in your bookmark list, so only your own apps can read it. Apps that don\'t read private bookmarks won\'t show them.</string>
 </resources>

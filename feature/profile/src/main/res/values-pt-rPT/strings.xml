@@ -184,4 +184,6 @@
     <string name="status_music">A ouvir</string>
     <string name="status_general">Estado</string>
     <string name="badge_close">Fechar</string>
+    <string name="settings_private_bookmarks">Manter os novos marcadores privados</string>
+    <string name="settings_private_bookmarks_hint">O que guarda nos marcadores fica cifrado na sua lista, e só as suas apps o conseguem ler. As apps que não leem marcadores privados não os mostram.</string>
 </resources>
