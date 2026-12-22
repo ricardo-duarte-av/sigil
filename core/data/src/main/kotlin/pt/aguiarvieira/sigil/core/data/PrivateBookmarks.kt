@@ -19,7 +19,7 @@ import javax.inject.Singleton
 class PrivateBookmarks
     @Inject
     constructor(
-        @param:ApplicationContext context: Context,
+        @ApplicationContext context: Context,
         private val dao: NostrDao,
         signers: SignerProvider,
     ) {
