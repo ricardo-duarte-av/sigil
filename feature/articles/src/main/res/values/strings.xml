@@ -4,4 +4,21 @@
     <string name="article_not_found">This article couldn\'t be found on the relays.</string>
     <string name="article_share">Copy link</string>
     <string name="article_copied">Link copied</string>
+    <string name="editor_new">New article</string>
+    <string name="editor_edit">Edit article</string>
+    <string name="editor_publish">Publish</string>
+    <string name="editor_preview">Preview</string>
+    <string name="editor_write">Write</string>
+    <string name="editor_insert_image">Insert image</string>
+    <string name="editor_title">Title</string>
+    <string name="editor_summary">Summary (optional)</string>
+    <string name="editor_cover">Cover image URL (optional)</string>
+    <string name="editor_hashtags">Hashtags (optional)</string>
+    <string name="editor_hashtags_hint">nostr bitcoin art</string>
+    <string name="editor_body">Article</string>
+    <string name="editor_body_hint">Markdown: # headings, **bold**, *italic*, [links](https://…), lists, > quotes.</string>
+    <string name="editor_failed">Couldn\'t publish: the signer refused, or no relay took it.</string>
+    <string name="editor_read_only">This account can\'t sign.</string>
+    <string name="editor_upload_failed">The image couldn\'t be uploaded.</string>
+    <string name="article_edit">Edit</string>
 </resources>

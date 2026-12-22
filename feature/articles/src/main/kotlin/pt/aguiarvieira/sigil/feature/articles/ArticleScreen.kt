@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -71,6 +72,7 @@ fun ArticleRoute(
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
     modifier: Modifier = Modifier,
+    onEdit: (d: String) -> Unit = {},
     viewModel: ArticleViewModel =
         hiltViewModel<ArticleViewModel, ArticleViewModel.Factory>(key = "$author:$d") { it.create(author, d) },
 ) {
@@ -91,6 +93,11 @@ fun ArticleRoute(
                     }
                 },
                 actions = {
+                    if (state.mine) {
+                        IconButton(onClick = { onEdit(d) }) {
+                            Icon(Icons.Outlined.Edit, stringResource(R.string.article_edit))
+                        }
+                    }
                     IconButton(
                         onClick = {
                             val link = "nostr:" + NAddress.create(NostrContent.KIND_ARTICLE, author, d, emptyList())

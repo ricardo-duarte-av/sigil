@@ -9,6 +9,7 @@ import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.write.Reports
 import pt.aguiarvieira.sigil.core.data.zap.Zapper
+import pt.aguiarvieira.sigil.core.nostr.NostrContent
 
 /**
  * Everything Sigil asks the account's key to do, so a signer app (NIP-55) or a bunker (NIP-46) can
@@ -35,6 +36,7 @@ object SignerPermissions {
             NoteKinds.KIND_POLL_RESPONSE,
             Groups.KIND_CHAT,
             Reports.KIND,
+            NostrContent.KIND_ARTICLE,
             Groups.KIND_JOIN,
             Groups.KIND_LEAVE,
             Groups.KIND_GROUP_LIST,

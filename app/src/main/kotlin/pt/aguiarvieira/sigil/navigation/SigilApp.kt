@@ -59,6 +59,7 @@ import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.ZapSheet
 import pt.aguiarvieira.sigil.core.ui.ZapTarget
+import pt.aguiarvieira.sigil.feature.articles.ArticleEditorRoute
 import pt.aguiarvieira.sigil.feature.articles.ArticleRoute
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
@@ -274,6 +275,7 @@ private fun Shell(
                                 backStack.add(ExploreKey)
                             },
                             onCompose = { backStack.add(ComposeKey()) },
+                            onWriteArticle = { backStack.add(ArticleEditorKey()) },
                             onReply = reply,
                             onQuote = quote,
                         )
@@ -349,7 +351,19 @@ private fun Shell(
                             d = key.d,
                             onBack = back,
                             onOpenNote = openNote,
+                            onEdit = { backStack.add(ArticleEditorKey(it)) },
                             onOpenProfile = openProfile,
+                        )
+                    }
+                    entry<ArticleEditorKey> { key ->
+                        ArticleEditorRoute(
+                            d = key.d,
+                            onBack = back,
+                            onPublish = { d ->
+                                backStack.removeAt(backStack.lastIndex)
+                                // A new article opens once published; an edited one is already open below.
+                                if (key.d == null) backStack.add(ArticleKey(account.hex, d))
+                            },
                         )
                     }
                     entry<NoteKey>(metadata = detail) { key ->

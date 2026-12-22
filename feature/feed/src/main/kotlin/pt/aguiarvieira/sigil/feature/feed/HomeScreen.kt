@@ -89,6 +89,7 @@ fun HomeRoute(
     onOpenRelays: () -> Unit,
     onOpenSearch: () -> Unit,
     onCompose: () -> Unit,
+    onWriteArticle: () -> Unit,
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
     modifier: Modifier = Modifier,
@@ -188,7 +189,10 @@ fun HomeRoute(
             HorizontalFloatingToolbar(
                 expanded = toolbarExpanded,
                 floatingActionButton = {
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onCompose) {
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(
+                        // On Reads the button writes an article; elsewhere, a note.
+                        onClick = if (state.feed == Feed.Reads) onWriteArticle else onCompose,
+                    ) {
                         Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_compose))
                     }
                 },

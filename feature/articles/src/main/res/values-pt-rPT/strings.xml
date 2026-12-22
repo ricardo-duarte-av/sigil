@@ -4,4 +4,21 @@
     <string name="article_not_found">Não foi possível encontrar este artigo nos relays.</string>
     <string name="article_share">Copiar ligação</string>
     <string name="article_copied">Ligação copiada</string>
+    <string name="editor_new">Novo artigo</string>
+    <string name="editor_edit">Editar artigo</string>
+    <string name="editor_publish">Publicar</string>
+    <string name="editor_preview">Pré-visualizar</string>
+    <string name="editor_write">Escrever</string>
+    <string name="editor_insert_image">Inserir imagem</string>
+    <string name="editor_title">Título</string>
+    <string name="editor_summary">Resumo (opcional)</string>
+    <string name="editor_cover">URL da imagem de capa (opcional)</string>
+    <string name="editor_hashtags">Hashtags (opcional)</string>
+    <string name="editor_hashtags_hint">nostr bitcoin arte</string>
+    <string name="editor_body">Artigo</string>
+    <string name="editor_body_hint">Markdown: # títulos, **negrito**, *itálico*, [ligações](https://…), listas, > citações.</string>
+    <string name="editor_failed">Não foi possível publicar: o assinante recusou, ou nenhum relay o aceitou.</string>
+    <string name="editor_read_only">Esta conta não pode assinar.</string>
+    <string name="editor_upload_failed">Não foi possível carregar a imagem.</string>
+    <string name="article_edit">Editar</string>
 </resources>

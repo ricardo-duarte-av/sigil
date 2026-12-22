@@ -89,3 +89,8 @@ import kotlinx.serialization.Serializable
     val relay: String,
     val id: String,
 ) : NavKey
+
+/** Writing a new article ([d] null) or editing one of the account's own. */
+@Serializable data class ArticleEditorKey(
+    val d: String? = null,
+) : NavKey
