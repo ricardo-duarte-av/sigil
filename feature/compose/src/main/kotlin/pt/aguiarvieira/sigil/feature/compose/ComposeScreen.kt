@@ -212,6 +212,7 @@ fun ComposeRoute(
 }
 
 /** Picked media with their upload state: a spinner, a retry on failure, and remove. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Attachments(
     attachments: List<Attachment>,

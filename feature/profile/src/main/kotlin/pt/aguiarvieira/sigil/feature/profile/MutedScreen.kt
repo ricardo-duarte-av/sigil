@@ -1,6 +1,5 @@
 package pt.aguiarvieira.sigil.feature.profile
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -134,7 +133,7 @@ fun MutedRoute(
                 item(key = "people-title") { Section(stringResource(R.string.muted_people)) }
                 items(state.people, key = { it.key.hex }) { person ->
                     ListItem(
-                        headlineContent = { Text(person.profile?.name ?: person.key.shortNpub) },
+                        onClick = { onOpenProfile(person.key) },
                         supportingContent = person.profile?.nip05?.let { { Text(it) } },
                         leadingContent = {
                             SigilAvatar(person.key, name = person.profile?.name, picture = person.profile?.picture)
@@ -144,21 +143,23 @@ fun MutedRoute(
                                 Text(stringResource(R.string.unmute))
                             }
                         },
-                        modifier = Modifier.clickable { onOpenProfile(person.key) },
-                    )
+                    ) {
+                        Text(person.profile?.name ?: person.key.shortNpub)
+                    }
                 }
             }
             if (state.threads.isNotEmpty()) {
                 item(key = "threads-title") { Section(stringResource(R.string.muted_threads)) }
                 item(key = "threads") {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.muted_threads_count, state.threads.size)) },
                         trailingContent = {
                             TextButton(onClick = viewModel::unmuteThreads, enabled = enabled) {
                                 Text(stringResource(R.string.muted_unmute_all_threads))
                             }
                         },
-                    )
+                    ) {
+                        Text(stringResource(R.string.muted_threads_count, state.threads.size))
+                    }
                 }
             }
             if (state.people.isEmpty() && state.words.isEmpty() && state.threads.isEmpty()) {

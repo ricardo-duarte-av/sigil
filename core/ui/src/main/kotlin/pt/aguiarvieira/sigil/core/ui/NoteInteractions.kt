@@ -173,6 +173,7 @@ internal fun NoteActionRow(
 }
 
 /** Mute the author or the thread, copy the note's link or text. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MoreMenu(
     note: Note,

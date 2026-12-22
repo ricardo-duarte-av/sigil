@@ -1,6 +1,5 @@
 package pt.aguiarvieira.sigil.feature.feed
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -169,13 +168,7 @@ private fun Person(
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = {
-            Text(
-                profile.name ?: profile.key.shortNpub,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
+        onClick = onClick,
         supportingContent = {
             Text(
                 profile.nip05?.removePrefix("_@") ?: profile.about
@@ -187,8 +180,9 @@ private fun Person(
             )
         },
         leadingContent = { SigilAvatar(profile.key, name = profile.name, picture = profile.picture) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) {
+        Text(profile.name ?: profile.key.shortNpub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
