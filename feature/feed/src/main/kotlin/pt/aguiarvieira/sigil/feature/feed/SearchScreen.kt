@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.search.SearchTarget
@@ -69,21 +72,27 @@ fun ExploreRoute(
             }
         }
     }
+    val scope = rememberCoroutineScope()
+    // The collapsed bar hands focus to the expanded one, so both must exist or the field never focuses.
+    val inputField = @Composable {
+        SearchBarDefaults.InputField(
+            textFieldState = viewModel.input,
+            searchBarState = searchBar,
+            onSearch = {
+                viewModel.submit()
+                scope.launch { searchBar.animateToCollapsed() }
+            },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        )
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
-            AppBarWithSearch(
-                state = searchBar,
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        textFieldState = viewModel.input,
-                        searchBarState = searchBar,
-                        onSearch = { viewModel.submit() },
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    )
-                },
-            )
+            AppBarWithSearch(state = searchBar, inputField = inputField)
+            ExpandedFullScreenSearchBar(state = searchBar, inputField = inputField) {
+                Message(stringResource(R.string.search_intro))
+            }
         },
     ) { padding ->
         LazyColumn(
