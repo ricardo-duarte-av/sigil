@@ -47,6 +47,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
