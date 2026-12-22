@@ -138,4 +138,7 @@
     <string name="settings_signer_permissions_other">%1$s answered with a different account, so nothing changed.</string>
     <string name="settings_change_signer">Change how you sign</string>
     <string name="settings_add_key">Add this account\'s key</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_private_mutes">Keep new mutes private</string>
+    <string name="settings_private_mutes_hint">Who you mute is encrypted in your mute list, so only your own apps can read it. Apps that don\'t read private mutes won\'t apply them.</string>
 </resources>

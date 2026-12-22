@@ -138,6 +138,22 @@ data class ReactionEntity(
     val content: String,
     val createdAt: Long,
     val noteAuthor: String? = null,
+    /** A custom emoji's image (NIP-30), when [content] is its `:shortcode:`. */
+    val emojiUrl: String? = null,
+)
+
+/** One of an account's reactions: to which note, with what. */
+data class ReactionRow(
+    val noteId: String,
+    val content: String,
+    val emojiUrl: String?,
+)
+
+/** How many people reacted to a note with one emoji. */
+data class ReactionCount(
+    val content: String,
+    val emojiUrl: String?,
+    val count: Int,
 )
 
 /**

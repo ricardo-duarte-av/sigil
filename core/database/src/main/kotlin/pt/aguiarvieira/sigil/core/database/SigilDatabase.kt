@@ -28,7 +28,7 @@ import kotlinx.coroutines.Dispatchers
         DeletionEntity::class,
         BookmarkListEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -54,7 +54,7 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -115,5 +115,13 @@ internal val MIGRATION_7_8 =
             connection.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_zaps_recipient_createdAt` ON `zaps` (`recipient`, `createdAt`)",
             )
+        }
+    }
+
+/** Reactions keep a custom emoji's image (NIP-30), for `:shortcode:` reactions. */
+internal val MIGRATION_8_9 =
+    object : Migration(8, 9) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE reactions ADD COLUMN emojiUrl TEXT")
         }
     }

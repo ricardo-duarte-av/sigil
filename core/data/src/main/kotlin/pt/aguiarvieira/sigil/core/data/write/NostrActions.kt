@@ -9,10 +9,12 @@ import pt.aguiarvieira.sigil.core.data.Interests
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
+import pt.aguiarvieira.sigil.core.data.Reaction
 import pt.aguiarvieira.sigil.core.data.RelayEntry
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.settings.Settings
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_BOOKMARKS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_DELETION
@@ -47,6 +49,7 @@ class NostrActions
         private val publisher: Publisher,
         private val refresh: NostrRefresh,
         private val privateMutes: PrivateMutes,
+        private val settings: Settings,
     ) {
         /** A new note, or a reply to [replyToId] when given. [extraTags]: e.g. `imeta` for uploads. */
         suspend fun post(
@@ -59,16 +62,20 @@ class NostrActions
             return sign(KIND_NOTE, NoteTags.distinctTags(tags), content)
         }
 
-        /** NIP-25 "+" (a like) on [noteId]. */
-        suspend fun react(noteId: String): PublishOutcome {
+        /** A NIP-25 reaction to [noteId]: a like, an emoji, or a custom emoji (with its NIP-30 tag). */
+        suspend fun react(
+            noteId: String,
+            reaction: Reaction = Reaction.Like,
+        ): PublishOutcome {
             val note = dao.noteEntity(noteId) ?: error("Unknown note $noteId")
             val tags =
-                listOf(
+                listOfNotNull(
                     listOf("e", note.id, "", note.pubkey),
                     listOf("p", note.pubkey),
                     listOf("k", note.kind.toString()),
+                    reaction.emojiUrl?.let { listOf("emoji", reaction.shortcode.orEmpty(), it) },
                 )
-            return sign(KIND_REACTION, tags, "+")
+            return sign(KIND_REACTION, tags, reaction.content)
         }
 
         /**
@@ -113,9 +120,21 @@ class NostrActions
             return sign(KIND_METADATA, emptyList(), content)
         }
 
-        /** Adds [target] to the account's NIP-51 mute list (kind 10000), keeping all else in it. */
-        suspend fun mute(target: MuteTarget) =
-            editList(KIND_MUTE_LIST, muteList) { tags -> tags + listOf(listOf(target.tag, target.value)) }
+        /**
+         * Adds [target] to the account's NIP-51 mute list (kind 10000), keeping all else in it: to
+         * its encrypted part when mutes are kept private.
+         */
+        suspend fun mute(target: MuteTarget): PublishOutcome {
+            val tag = listOf(target.tag, target.value)
+            if (!settings.values.first().privateMutes) {
+                return editList(KIND_MUTE_LIST, muteList) { tags -> tags + listOf(tag) }
+            }
+            return editList(
+                KIND_MUTE_LIST,
+                muteList,
+                content = { account, content -> privateMutes.with(account, content, tag) },
+            ) { tags -> tags }
+        }
 
         /** Removes [targets] from the mute list, public and private (encrypted) parts alike. */
         suspend fun unmute(vararg targets: MuteTarget): PublishOutcome {

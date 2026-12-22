@@ -7,7 +7,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import pt.aguiarvieira.sigil.core.data.dm.Nip04
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.reaction.NostrEmoji
 import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
 import pt.aguiarvieira.sigil.core.database.DeletionEntity
 import pt.aguiarvieira.sigil.core.database.GiftWrapEntity
@@ -86,10 +88,18 @@ class EventIngestor
                     dao.upsertDmRelaysIfNewer(event.pubKey, event.createdAt, relays.joinToString("\n") { it.value })
                 }
 
-                Nip17.KIND_GIFT_WRAP -> {
+                Nip17.KIND_GIFT_WRAP, Nip04.KIND_DM -> {
                     // Still sealed: opened later, by DirectMessages, with the account's signer.
+                    // Kind 4s carry their real time: an old one (history, on the first fetch) isn't news.
+                    val old = event.kind == Nip04.KIND_DM && event.createdAt < System.currentTimeMillis() / MILLIS - DAY
                     dao.insertGiftWrap(
-                        GiftWrapEntity(event.id, event.toJson(), event.createdAt, GiftWrapEntity.PENDING)
+                        GiftWrapEntity(
+                            event.id,
+                            event.toJson(),
+                            event.createdAt,
+                            GiftWrapEntity.PENDING,
+                            announced = old
+                        ),
                     )
                 }
 
@@ -162,8 +172,9 @@ class EventIngestor
         private suspend fun ingestReaction(event: Event) {
             val noteId = Nip10.tagValues(event.tags, "e").lastOrNull()?.takeIf(::isHexKey) ?: return
             val noteAuthor = Nip10.tagValues(event.tags, "p").lastOrNull()?.takeIf(::isHexKey)
+            val image = NostrEmoji.reactionImage(event.content, event.tags.map { it.toList() })
             dao.insertReaction(
-                ReactionEntity(event.id, event.pubKey, noteId, event.content, event.createdAt, noteAuthor)
+                ReactionEntity(event.id, event.pubKey, noteId, event.content, event.createdAt, noteAuthor, image),
             )
         }
 
@@ -226,6 +237,8 @@ class EventIngestor
             const val KIND_INTERESTS = 10015
             const val KIND_BOOKMARKS = 10003
             const val KIND_DELETION = 5
+            private const val MILLIS = 1000L
+            private const val DAY = 24 * 60 * 60L
 
             private val HEX_KEY = Regex("^[0-9a-f]{64}$")
 

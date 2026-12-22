@@ -64,7 +64,7 @@ import pt.aguiarvieira.sigil.core.data.settings.ThemeMode
 
 /**
  * App settings: how the account signs, appearance, media, zaps (default amount and the Wallet Connect wallet), and
- * notifications. [walletUri] is a `nostr+walletconnect://` URI a wallet app handed over.
+ * notifications, privacy. [walletUri] is a `nostr+walletconnect://` URI a wallet app handed over.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -124,6 +124,7 @@ fun SettingsRoute(
                 )
             }
             item(key = "notifications") { NotificationSettings(values, update) }
+            item(key = "privacy") { Privacy(values, update) }
             item(key = "language") { Language() }
         }
     }
@@ -444,6 +445,22 @@ private fun NotificationSettings(
             stringResource(R.string.settings_notify_activity),
             values.notifyActivity,
             { on -> update { it.copy(notifyActivity = on) } },
+        )
+    }
+}
+
+@Composable
+private fun Privacy(
+    values: SettingsValues,
+    update: ((SettingsValues) -> SettingsValues) -> Unit,
+) {
+    Column {
+        Section(stringResource(R.string.settings_privacy))
+        SwitchRow(
+            stringResource(R.string.settings_private_mutes),
+            values.privateMutes,
+            { on -> update { it.copy(privateMutes = on) } },
+            stringResource(R.string.settings_private_mutes_hint),
         )
     }
 }

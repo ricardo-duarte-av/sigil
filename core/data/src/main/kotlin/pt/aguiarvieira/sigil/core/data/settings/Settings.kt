@@ -22,7 +22,10 @@ enum class ThemeMode { System, Light, Dark }
 /** When images and videos load by themselves; otherwise they wait for a tap. */
 enum class MediaLoading { Always, WifiOnly, Never }
 
-/** The user's choices. Every default is what the app did before there were settings. */
+/**
+ * The user's choices. Every default is what the app did before there were settings, except that new
+ * mutes are private: nobody else needs to see them.
+ */
 data class SettingsValues(
     val theme: ThemeMode = ThemeMode.System,
     val dynamicColor: Boolean = true,
@@ -40,6 +43,8 @@ data class SettingsValues(
     val notifyReplies: Boolean = true,
     /** Likes, reposts and zaps. */
     val notifyActivity: Boolean = true,
+    /** New mutes go in the mute list's encrypted part, seen only by the account's own clients. */
+    val privateMutes: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_ZAP_SATS = 21L
@@ -82,6 +87,7 @@ class Settings
                 notifyMessages = flag(NOTIFY_MESSAGES, defaults.notifyMessages),
                 notifyReplies = flag(NOTIFY_REPLIES, defaults.notifyReplies),
                 notifyActivity = flag(NOTIFY_ACTIVITY, defaults.notifyActivity),
+                privateMutes = flag(PRIVATE_MUTES, defaults.privateMutes),
             )
         }
 
@@ -101,6 +107,7 @@ class Settings
             prefs[NOTIFY_MESSAGES] = values.notifyMessages
             prefs[NOTIFY_REPLIES] = values.notifyReplies
             prefs[NOTIFY_ACTIVITY] = values.notifyActivity
+            prefs[PRIVATE_MUTES] = values.privateMutes
         }
 
         private companion object {
@@ -116,5 +123,6 @@ class Settings
             val NOTIFY_MESSAGES = booleanPreferencesKey("notify_messages")
             val NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
             val NOTIFY_ACTIVITY = booleanPreferencesKey("notify_activity")
+            val PRIVATE_MUTES = booleanPreferencesKey("private_mutes")
         }
     }

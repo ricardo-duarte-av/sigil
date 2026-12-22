@@ -36,7 +36,8 @@ data class RelayEntry(
 
 /** What the signed-in account has already done to notes, by note id. */
 data class Interactions(
-    val liked: Set<String> = emptySet(),
+    /** The account's reaction to each note it reacted to. */
+    val reactions: Map<String, Reaction> = emptyMap(),
     val reposted: Set<String> = emptySet(),
     /** Notes the account has zapped (receipts seen). */
     val zapped: Set<String> = emptySet(),
@@ -44,6 +45,41 @@ data class Interactions(
     val zapSats: Map<String, Long> = emptyMap(),
     /** Notes in the account's bookmark list. */
     val bookmarked: Set<String> = emptySet(),
+) {
+    val liked: Set<String> get() = reactions.keys
+}
+
+/**
+ * A NIP-25 reaction: `+` (a like), an emoji, or a NIP-30 custom emoji's `:shortcode:` with its
+ * image.
+ */
+data class Reaction(
+    val content: String,
+    val emojiUrl: String? = null,
+) {
+    /** A plain like (`+`, or empty as some clients send it): shown as the heart. */
+    val isLike: Boolean get() = content == "+" || content.isEmpty()
+
+    /** The custom emoji's shortcode, without the colons. */
+    val shortcode: String? get() = emojiUrl?.let { content.removeSurrounding(":") }
+
+    companion object {
+        val Like = Reaction("+")
+
+        fun custom(emoji: CustomEmoji) = Reaction(":${emoji.shortcode}:", emoji.url)
+    }
+}
+
+/** A NIP-30 custom emoji: `:shortcode:` drawn as [url]. */
+data class CustomEmoji(
+    val shortcode: String,
+    val url: String,
+)
+
+/** How many people reacted to a note with [reaction]. */
+data class ReactionTally(
+    val reaction: Reaction,
+    val count: Int,
 )
 
 data class Profile(

@@ -76,6 +76,7 @@ fun NoteCard(
                     media = shown.media,
                     contentWarning = shown.contentWarning,
                 )
+                if (emphasized) ReactionTallies(shown.id)
             }
             Footer(shown, interactions)
         }

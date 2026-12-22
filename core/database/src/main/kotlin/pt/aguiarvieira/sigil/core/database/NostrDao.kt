@@ -275,9 +275,21 @@ interface NostrDao {
     @Query("SELECT DISTINCT noteId FROM zaps WHERE sender = :sender AND noteId IS NOT NULL")
     fun zappedBy(sender: String): Flow<List<String>>
 
-    /** Notes [pubkey] has reacted to. */
-    @Query("SELECT DISTINCT noteId FROM reactions WHERE pubkey = :pubkey")
-    fun reactedBy(pubkey: String): Flow<List<String>>
+    /** [pubkey]'s reactions, the newest per note first. */
+    @Query("SELECT noteId, content, emojiUrl FROM reactions WHERE pubkey = :pubkey ORDER BY createdAt DESC")
+    fun reactionsBy(pubkey: String): Flow<List<ReactionRow>>
+
+    /** [noteId]'s reactions by emoji, most used first (one per person and emoji). */
+    @Query(
+        """
+        SELECT content, MAX(emojiUrl) AS emojiUrl, COUNT(DISTINCT pubkey) AS count FROM reactions
+        WHERE noteId = :noteId GROUP BY content ORDER BY count DESC LIMIT :limit
+        """,
+    )
+    fun reactionCounts(
+        noteId: String,
+        limit: Int,
+    ): Flow<List<ReactionCount>>
 
     /** Notes [pubkey] has reposted. */
     @Query("SELECT DISTINCT repostedId FROM notes WHERE pubkey = :pubkey AND repostedId IS NOT NULL")

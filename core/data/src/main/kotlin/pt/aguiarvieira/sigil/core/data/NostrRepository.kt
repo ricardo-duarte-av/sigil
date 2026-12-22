@@ -136,14 +136,19 @@ class NostrRepository
         /** Ids of the notes [account] has liked, reposted and zapped, and every note's zapped sats. */
         fun interactions(account: PublicKey): Flow<Interactions> =
             combine(
-                dao.reactedBy(account.hex),
+                dao.reactionsBy(account.hex),
                 dao.repostedBy(account.hex),
                 dao.zappedBy(account.hex),
                 dao.zapTotals(),
                 bookmarks(account),
-            ) { liked, reposted, zapped, totals, bookmarks ->
+            ) { reactions, reposted, zapped, totals, bookmarks ->
                 Interactions(
-                    liked = liked.toSet(),
+                    // Newest first: a note's first row is the reaction it shows.
+                    reactions =
+                        reactions.distinctBy { it.noteId }.associate {
+                            it.noteId to
+                                Reaction(it.content, it.emojiUrl)
+                        },
                     reposted = reposted.toSet(),
                     zapped = zapped.toSet(),
                     zapSats = totals.associate { it.noteId to it.msats / MSATS_PER_SAT },

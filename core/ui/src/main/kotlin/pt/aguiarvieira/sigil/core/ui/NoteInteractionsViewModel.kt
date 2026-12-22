@@ -15,14 +15,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.CustomEmoji
 import pt.aguiarvieira.sigil.core.data.Interactions
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRepository
+import pt.aguiarvieira.sigil.core.data.Reaction
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.reaction.Reactions
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
 import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
+import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
 
 data class InteractionState(
@@ -44,6 +48,7 @@ class NoteInteractionsViewModel
         accounts: AccountStore,
         repository: NostrRepository,
         private val actions: NostrActions,
+        private val reactions: Reactions,
     ) : ViewModel() {
         val state: StateFlow<InteractionState> =
             accounts.account
@@ -60,9 +65,18 @@ class NoteInteractionsViewModel
         private val _messages = Channel<WriteMessage>(Channel.BUFFERED)
         val messages: Flow<WriteMessage> = _messages.receiveAsFlow()
 
-        fun react(noteId: String) {
+        fun react(
+            noteId: String,
+            reaction: Reaction = Reaction.Like,
+        ) {
             if (noteId in state.value.interactions.liked) return
-            write { actions.react(noteId) }
+            write { actions.react(noteId, reaction) }
+        }
+
+        /** The account's NIP-30 custom emoji, for the reaction picker (empty if it has none). */
+        suspend fun customEmoji(): List<CustomEmoji> {
+            val me = state.value.me ?: return emptyList()
+            return runCatching { reactions.customEmoji(checkNotNull(PublicKey.parse(me))) }.getOrDefault(emptyList())
         }
 
         fun repost(noteId: String) {

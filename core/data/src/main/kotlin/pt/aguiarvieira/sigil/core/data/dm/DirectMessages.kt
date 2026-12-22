@@ -50,6 +50,7 @@ data class Delivery(
 /**
  * NIP-17 private messages: fetches the account's gift wraps from its inbox relays, opens them with
  * the account's signer, and sends new messages wrapped once per participant to each one's inbox.
+ * Old-style NIP-04 messages ([Nip04]) are read the same way, but never sent.
  * Only opened messages are stored in the clear, and they're deleted on sign-out.
  */
 @Singleton
@@ -117,10 +118,13 @@ class DirectMessages
             val me = account.key.hex
             // Wraps are backdated up to two days (NIP-59), so look back that far past the newest one.
             val since = dao.newestGiftWrap()?.let { it - BACKDATE_SECONDS }
+            val inbox = inboxRelays(me)
             sync.fetch(
-                inboxRelays(me),
+                inbox,
                 listOf(Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)),
             )
+            // Old-style (NIP-04) messages wait beside the wraps; they're never backdated.
+            sync.fetch(Nip04.relays(inbox, dao.relayLists(listOf(me)).firstOrNull()), Nip04.filters(me, since))
             open(account, silent)
         }
 
@@ -139,7 +143,12 @@ class DirectMessages
                     val state =
                         try {
                             event ?: throw NotAMessageException("unparseable")
-                            val message = Nip17.open(event, signer)
+                            val message =
+                                if (event.kind == Nip04.KIND_DM) {
+                                    Nip04.open(event, signer, account.key.hex)
+                                } else {
+                                    Nip17.open(event, signer)
+                                }
                             store(account.key.hex, message)
                             dao.markGiftWrapOpened(wrap.id, message.id)
                             continue
@@ -236,7 +245,11 @@ class DirectMessages
                 val me = account.key.hex
                 val since = System.currentTimeMillis() / MILLIS - BACKDATE_SECONDS
                 val filter =
-                    Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)
+                    Filter(
+                        kinds = listOf(Nip17.KIND_GIFT_WRAP, Nip04.KIND_DM),
+                        tags = mapOf("p" to listOf(me)),
+                        since = since
+                    )
                 emitAll(sync.live(inboxRelays(me), listOf(filter)).filter { it is RelayMessage.Received })
             }.debounce(OPEN_DEBOUNCE_MS).map { open(account, silent) }
 

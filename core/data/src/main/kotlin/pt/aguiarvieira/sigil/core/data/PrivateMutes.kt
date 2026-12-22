@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
+import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -76,6 +77,24 @@ class PrivateMutes
             if (kept.size == tags.size) return content
             val sealed = signer.nip44Encrypt(toJson(kept), me)
             store(me, sealed, kept)
+            return sealed
+        }
+
+        /**
+         * The content for a mute list with [tag] added to its private part, encrypted (NIP-44). A
+         * private part that can't be opened is never overwritten: that would lose what's in it.
+         */
+        suspend fun with(
+            account: Account,
+            content: String,
+            tag: List<String>,
+        ): String {
+            val me = account.key.hex
+            val signer = signers.signerFor(account) ?: throw ReadOnlyAccountException()
+            val tags = if (content.isBlank()) emptyList() else decrypt(signer, me, content)
+            val all = (tags.filterNot { it == tag } + listOf(tag))
+            val sealed = signer.nip44Encrypt(toJson(all), me)
+            store(me, sealed, all)
             return sealed
         }
 

@@ -2,10 +2,14 @@ package pt.aguiarvieira.sigil.core.ui
 
 import android.content.ClipData
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
@@ -34,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,26 +50,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.quartz.nip19Bech32.entities.NEvent
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.CustomEmoji
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.data.Reaction
 
 /** What the action row under a note shows and does. */
 @Immutable
 class NoteInteractions(
-    val liked: Set<String>,
+    /** The account's reaction to each note it reacted to. */
+    val reactions: Map<String, Reaction>,
     val reposted: Set<String>,
     val onReply: (Note) -> Unit,
     val onQuote: (Note) -> Unit,
-    val onLike: (Note) -> Unit,
+    val onReact: (Note, Reaction) -> Unit,
     val onRepost: (Note) -> Unit,
     val onMute: (MuteTarget) -> Unit = {},
     /** Notes the account has zapped, and sats zapped per note. */
@@ -76,6 +87,8 @@ class NoteInteractions(
     val onDelete: (Note) -> Unit = {},
     /** Adds (true) or removes (false) the note from the account's bookmarks. */
     val onBookmark: (Note, Boolean) -> Unit = { _, _ -> },
+    /** The account's custom emoji, for the reaction picker. */
+    val loadCustomEmoji: suspend () -> List<CustomEmoji> = { emptyList() },
 )
 
 /**
@@ -105,11 +118,11 @@ fun rememberNoteInteractions(
     }
     return remember(state, onReply, onQuote, viewModel) {
         NoteInteractions(
-            liked = state.interactions.liked,
+            reactions = state.interactions.reactions,
             reposted = state.interactions.reposted,
             onReply = onReply,
             onQuote = onQuote,
-            onLike = { viewModel.react(it.id) },
+            onReact = { note, reaction -> viewModel.react(note.id, reaction) },
             onRepost = { viewModel.repost(it.id) },
             onMute = viewModel::mute,
             zapped = state.interactions.zapped,
@@ -118,6 +131,7 @@ fun rememberNoteInteractions(
             bookmarked = state.interactions.bookmarked,
             onDelete = { viewModel.delete(it.id) },
             onBookmark = { note, add -> viewModel.bookmark(note.id, add) },
+            loadCustomEmoji = viewModel::customEmoji,
         )
     }
 }
@@ -130,7 +144,9 @@ internal fun NoteActionRow(
     interactions: NoteInteractions,
     modifier: Modifier = Modifier,
 ) {
-    val liked = note.id in interactions.liked
+    val reaction = interactions.reactions[note.id]
+    val liked = reaction != null
+    var picking by rememberSaveable { mutableStateOf(false) }
     val reposted = note.id in interactions.reposted
     var repostMenu by rememberSaveable { mutableStateOf(false) }
     val pop = remember { Animatable(1f) }
@@ -177,25 +193,77 @@ internal fun NoteActionRow(
                 )
             }
         }
-        IconToggleButton(
-            checked = liked,
-            onCheckedChange = { if (!liked) interactions.onLike(note) },
-            shapes = IconButtonDefaults.toggleableShapes(),
-            colors =
-                IconButtonDefaults.iconToggleButtonColors(checkedContentColor = MaterialTheme.colorScheme.tertiary),
-        ) {
-            Icon(
-                if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                contentDescription = stringResource(R.string.action_like),
-                modifier =
-                    Modifier.graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    },
-            )
-        }
+        ReactButton(
+            reaction = reaction,
+            onLike = { interactions.onReact(note, Reaction.Like) },
+            onPick = { picking = true },
+            modifier =
+                Modifier.graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
+        )
         ZapButton(note, zapped = note.id in interactions.zapped, sats = interactions.zapSats[note.id] ?: 0)
         MoreMenu(note, interactions)
+    }
+    if (picking) {
+        ReactionSheet(
+            onDismiss = { picking = false },
+            onPick = {
+                picking = false
+                interactions.onReact(note, it)
+            },
+            loadCustom = interactions.loadCustomEmoji,
+        )
+    }
+}
+
+/**
+ * The heart: a tap likes, a long press picks an emoji. Once reacted it shows the reaction (the
+ * filled heart for a like) and does nothing more: reactions can't be taken back, only deleted.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReactButton(
+    reaction: Reaction?,
+    onLike: () -> Unit,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val like = stringResource(R.string.action_like)
+    val react = stringResource(R.string.action_react)
+    Box(
+        modifier
+            .minimumInteractiveComponentSize()
+            .size(40.dp)
+            .clip(CircleShape)
+            .combinedClickable(
+                enabled = reaction == null,
+                onClickLabel = like,
+                onLongClickLabel = react,
+                role = Role.Button,
+                onLongClick = onPick,
+                onClick = onLike,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            reaction == null -> {
+                Icon(
+                    Icons.Outlined.FavoriteBorder,
+                    contentDescription = like,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            reaction.isLike -> {
+                Icon(Icons.Filled.Favorite, contentDescription = like, tint = MaterialTheme.colorScheme.tertiary)
+            }
+
+            else -> {
+                ReactionGlyph(reaction)
+            }
+        }
     }
 }
 

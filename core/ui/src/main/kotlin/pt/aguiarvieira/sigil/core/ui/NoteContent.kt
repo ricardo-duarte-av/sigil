@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.sigil.core.nostr.ContentPart
 import pt.aguiarvieira.sigil.core.nostr.MediaMeta
 import pt.aguiarvieira.sigil.core.nostr.NostrContent
@@ -64,10 +66,13 @@ fun NoteContent(
     val linkColor = MaterialTheme.colorScheme.primary
     val quoteLabel = stringResource(R.string.quoted_note)
     val openHashtag = LocalOpenHashtag.current
+    val context = LocalContext.current
+    val mentioned = remember(parts) { parts.filterIsInstance<ContentPart.Mention>().map { it.key.hex }.distinct() }
+    val names by remember(mentioned) { context.embeds().names(mentioned) }.collectAsStateWithLifecycle(emptyMap())
     val text =
-        remember(parts, linkColor, quoteLabel, openHashtag, embeds) {
+        remember(parts, linkColor, quoteLabel, openHashtag, embeds, names) {
             val shown = if (embeds) parts.filterNot { it is ContentPart.Quote } else parts
-            annotated(shown, linkColor, quoteLabel, Opens(onOpenProfile, onOpenNote, openHashtag)).trimEnd()
+            annotated(shown, linkColor, quoteLabel, names, Opens(onOpenProfile, onOpenNote, openHashtag)).trimEnd()
         }
     val quotes =
         if (embeds) {
@@ -158,6 +163,7 @@ private fun annotated(
     parts: List<ContentPart>,
     linkColor: Color,
     quoteLabel: String,
+    names: Map<String, String>,
     open: Opens,
 ): AnnotatedString {
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor))
@@ -179,7 +185,7 @@ private fun annotated(
 
                 is ContentPart.Mention -> {
                     withLink(LinkAnnotation.Clickable(part.raw, mentionStyle) { open.profile(part.key) }) {
-                        append("@" + part.key.shortNpub)
+                        append("@" + (names[part.key.hex] ?: part.key.shortNpub))
                     }
                 }
 

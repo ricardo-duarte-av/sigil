@@ -50,4 +50,9 @@
     <string name="message_deleted">Eliminação enviada</string>
     <string name="media_load">Carregar imagem</string>
     <string name="link_open">Abre no navegador</string>
+    <string name="reaction_title">Reagir</string>
+    <string name="reaction_custom">Os seus emojis</string>
+    <string name="reaction_other">Ou escreva qualquer emoji</string>
+    <string name="reaction_send">Reagir</string>
+    <string name="action_react">Reagir com um emoji</string>
 </resources>

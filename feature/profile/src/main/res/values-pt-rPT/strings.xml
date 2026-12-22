@@ -140,4 +140,7 @@
     <string name="settings_signer_permissions_other">%1$s respondeu com outra conta, por isso nada mudou.</string>
     <string name="settings_change_signer">Mudar a forma de assinar</string>
     <string name="settings_add_key">Adicionar a chave desta conta</string>
+    <string name="settings_privacy">Privacidade</string>
+    <string name="settings_private_mutes">Manter os novos silenciamentos privados</string>
+    <string name="settings_private_mutes_hint">Quem silencia fica cifrado na sua lista, e só as suas apps o conseguem ler. As apps que não leem silenciamentos privados não os aplicam.</string>
 </resources>

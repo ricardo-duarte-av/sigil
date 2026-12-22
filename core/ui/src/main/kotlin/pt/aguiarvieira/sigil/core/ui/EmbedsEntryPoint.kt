@@ -6,13 +6,19 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import pt.aguiarvieira.sigil.core.data.embed.Embeds
+import pt.aguiarvieira.sigil.core.data.reaction.Reactions
 
-/** How note content reaches [Embeds] without a view model per quote. */
+/** How note content reaches [Embeds] (and a note its [Reactions]) without a view model per note. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface EmbedsEntryPoint {
     fun embeds(): Embeds
+
+    fun reactions(): Reactions
 }
 
 internal fun Context.embeds(): Embeds =
     EntryPointAccessors.fromApplication(applicationContext, EmbedsEntryPoint::class.java).embeds()
+
+internal fun Context.reactions(): Reactions =
+    EntryPointAccessors.fromApplication(applicationContext, EmbedsEntryPoint::class.java).reactions()
