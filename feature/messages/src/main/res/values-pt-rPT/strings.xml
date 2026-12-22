@@ -46,4 +46,16 @@
     <string name="inbox_save">Guardar caixa</string>
     <string name="inbox_saved">Caixa guardada: %1$d de %2$d relays aceitaram-na</string>
     <string name="inbox_edit">Editar caixa de mensagens</string>
+    <string name="groups_title">Grupos</string>
+    <string name="groups_subtitle">Conversas alojadas num relay (NIP-29)</string>
+    <string name="groups_empty">Ainda não entrou em nenhum grupo.</string>
+    <string name="groups_address">Endereço do grupo</string>
+    <string name="groups_address_hint">O relay e o grupo, como host\'id. Os grupos partilham-no como ligação ou código.</string>
+    <string name="groups_address_invalid">Isso não é um endereço de grupo (host\'id).</string>
+    <string name="groups_join">Entrar</string>
+    <string name="groups_join_queued">Ainda não foi possível contactar o relay do grupo; o Sigil vai continuar a tentar.</string>
+    <string name="groups_join_failed">O relay do grupo não o deixou entrar, ou o assinante recusou.</string>
+    <string name="groups_leave">Sair do grupo</string>
+    <string name="groups_send_failed">O relay do grupo não aceitou a mensagem (pode ter de ser admitido), ou o assinante recusou.</string>
+    <string name="groups_open">Grupos</string>
 </resources>

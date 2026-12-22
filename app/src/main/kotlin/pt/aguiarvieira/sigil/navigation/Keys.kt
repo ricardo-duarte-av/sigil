@@ -77,3 +77,12 @@ import kotlinx.serialization.Serializable
 
 /** The account's people lists. */
 @Serializable data object ListsKey : NavKey
+
+/** The account's NIP-29 groups. */
+@Serializable data object GroupsKey : NavKey
+
+/** One NIP-29 group's chat, by its relay and id. */
+@Serializable data class GroupKey(
+    val relay: String,
+    val id: String,
+) : NavKey

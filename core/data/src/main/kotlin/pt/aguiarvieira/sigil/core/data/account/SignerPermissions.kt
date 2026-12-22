@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.core.data.account
 
 import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.groups.Groups
 import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.media.Blossom
 import pt.aguiarvieira.sigil.core.data.poll.NoteKinds
@@ -31,6 +32,10 @@ object SignerPermissions {
             PeopleLists.KIND_FOLLOW_SET,
             NoteKinds.KIND_POLL,
             NoteKinds.KIND_POLL_RESPONSE,
+            Groups.KIND_CHAT,
+            Groups.KIND_JOIN,
+            Groups.KIND_LEAVE,
+            Groups.KIND_GROUP_LIST,
             EventIngestor.KIND_INTERESTS,
             Nip17.KIND_DM_RELAYS,
             DataModule.KIND_RELAY_AUTH,

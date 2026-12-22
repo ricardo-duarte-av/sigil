@@ -45,4 +45,16 @@
     <string name="inbox_save">Save inbox</string>
     <string name="inbox_saved">Inbox saved: %1$d of %2$d relays accepted it</string>
     <string name="inbox_edit">Edit message inbox</string>
+    <string name="groups_title">Groups</string>
+    <string name="groups_subtitle">Chats hosted by a relay (NIP-29)</string>
+    <string name="groups_empty">You haven\'t joined any groups yet.</string>
+    <string name="groups_address">Group address</string>
+    <string name="groups_address_hint">The relay and the group, as host\'id. Groups share it as a link or code.</string>
+    <string name="groups_address_invalid">That isn\'t a group address (host\'id).</string>
+    <string name="groups_join">Join</string>
+    <string name="groups_join_queued">Couldn\'t reach the group\'s relay yet; Sigil will keep trying.</string>
+    <string name="groups_join_failed">The group\'s relay didn\'t let you in, or the signer refused.</string>
+    <string name="groups_leave">Leave group</string>
+    <string name="groups_send_failed">The group\'s relay didn\'t take the message (you may need to be let in), or the signer refused.</string>
+    <string name="groups_open">Groups</string>
 </resources>

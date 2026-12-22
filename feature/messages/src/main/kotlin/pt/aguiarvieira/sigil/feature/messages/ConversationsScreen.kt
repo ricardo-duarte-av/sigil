@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
@@ -60,6 +61,7 @@ fun ConversationsRoute(
     onOpenChat: (room: String) -> Unit,
     onNewChat: () -> Unit,
     onEditInbox: () -> Unit,
+    onOpenGroups: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ConversationsViewModel = hiltViewModel(),
 ) {
@@ -90,6 +92,9 @@ fun ConversationsRoute(
                 title = { Text(stringResource(R.string.messages_title)) },
                 subtitle = { Text(stringResource(R.string.messages_subtitle)) },
                 actions = {
+                    IconButton(onClick = onOpenGroups) {
+                        Icon(Icons.Outlined.Groups, contentDescription = stringResource(R.string.groups_open))
+                    }
                     if (state.canSign) {
                         IconButton(onClick = onEditInbox) {
                             Icon(Icons.Outlined.Inbox, contentDescription = stringResource(R.string.inbox_edit))

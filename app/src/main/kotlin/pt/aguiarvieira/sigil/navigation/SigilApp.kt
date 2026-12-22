@@ -66,6 +66,8 @@ import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
+import pt.aguiarvieira.sigil.feature.messages.GroupChatRoute
+import pt.aguiarvieira.sigil.feature.messages.GroupsRoute
 import pt.aguiarvieira.sigil.feature.messages.InboxRoute
 import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
@@ -299,6 +301,7 @@ private fun Shell(
                             onOpenChat = { backStack.add(ChatKey(it)) },
                             onNewChat = { backStack.add(NewChatKey) },
                             onEditInbox = { backStack.add(InboxKey) },
+                            onOpenGroups = { backStack.add(GroupsKey) },
                         )
                     }
                     entry<InboxKey> { InboxRoute(onBack = back) }
@@ -413,6 +416,18 @@ private fun Shell(
                     }
                     entry<WalletKey> { WalletRoute(onBack = back) }
                     entry<ListsKey> { ListsRoute(onBack = back) }
+                    entry<GroupsKey> {
+                        GroupsRoute(onBack = back, onOpenGroup = { backStack.add(GroupKey(it.relay.value, it.id)) })
+                    }
+                    entry<GroupKey>(metadata = detail) { key ->
+                        GroupChatRoute(
+                            relay = key.relay,
+                            id = key.id,
+                            onBack = back,
+                            onOpenProfile = openProfile,
+                            onOpenNote = openNote,
+                        )
+                    }
                     entry<ChangeSignerKey> { OnboardingRoute(changeSigner = true, onBack = back) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(

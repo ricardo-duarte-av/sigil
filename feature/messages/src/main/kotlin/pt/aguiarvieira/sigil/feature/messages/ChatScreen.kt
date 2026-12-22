@@ -202,7 +202,7 @@ private fun Bubble(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Composer(
+internal fun Composer(
     input: TextFieldState,
     sending: Boolean,
     onSend: () -> Unit,
