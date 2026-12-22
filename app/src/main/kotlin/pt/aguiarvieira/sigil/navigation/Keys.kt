@@ -74,3 +74,6 @@ import kotlinx.serialization.Serializable
 
 /** The connected wallet's balance and history. */
 @Serializable data object WalletKey : NavKey
+
+/** The account's people lists. */
+@Serializable data object ListsKey : NavKey

@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
@@ -118,6 +120,7 @@ fun ProfileRoute(
     onOpenFollows: (PublicKey, Boolean) -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenLists: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -136,6 +139,8 @@ fun ProfileRoute(
             WriteMessage.Deleted to "",
         )
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) } }
+    var addingToList by rememberSaveable { mutableStateOf(false) }
+    if (addingToList) AddToListSheet(member = key.hex, onDismiss = { addingToList = false })
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -155,11 +160,17 @@ fun ProfileRoute(
                             onOpenBookmarks = onOpenBookmarks,
                             onOpenSettings = onOpenSettings,
                             onOpenMuteList = onOpenMuteList,
+                            onOpenLists = onOpenLists,
                             onOpenKey = onOpenKey,
                             onSignOut = viewModel::signOut,
                         )
                     } else {
-                        OtherActions(state, onMessage = onMessage, onToggleMute = viewModel::toggleMute)
+                        OtherActions(
+                            state,
+                            onMessage = onMessage,
+                            onToggleMute = viewModel::toggleMute,
+                            onAddToList = { addingToList = true },
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -205,14 +216,18 @@ fun ProfileRoute(
     }
 }
 
-/** Zap, message and mute someone else. */
+/** Add to a list, zap, message and mute someone else. */
 @Composable
 private fun OtherActions(
     state: ProfileState,
     onMessage: (PublicKey) -> Unit,
     onToggleMute: () -> Unit,
+    onAddToList: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledTonalIconButton(onClick = onAddToList) {
+            Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(R.string.lists_add))
+        }
         if (!state.profile?.lud16.isNullOrBlank()) {
             val openZap = LocalOpenZap.current
             FilledTonalIconButton(onClick = { openZap(ZapTarget(state.key)) }) {
@@ -239,6 +254,7 @@ private fun OwnActions(
     onOpenBookmarks: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMuteList: () -> Unit,
+    onOpenLists: () -> Unit,
     onOpenKey: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -256,9 +272,18 @@ private fun OwnActions(
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lists_title)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.List, null) },
+                    shape = MenuDefaults.leadingItemShape,
+                    onClick = {
+                        menu = false
+                        onOpenLists()
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text(stringResource(R.string.muted_title)) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeOff, null) },
-                    shape = MenuDefaults.leadingItemShape,
+                    shape = MenuDefaults.middleItemShape,
                     onClick = {
                         menu = false
                         onOpenMuteList()

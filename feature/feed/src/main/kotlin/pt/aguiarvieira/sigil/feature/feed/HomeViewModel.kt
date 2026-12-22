@@ -28,6 +28,8 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.article.Article
 import pt.aguiarvieira.sigil.core.data.article.Articles
+import pt.aguiarvieira.sigil.core.data.lists.PeopleList
+import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import javax.inject.Inject
 
 /** What Home shows: people the account follows, the starter relays' Global, or a followed hashtag. */
@@ -42,12 +44,19 @@ sealed interface Feed {
     data class Hashtag(
         val tag: String,
     ) : Feed
+
+    /** One of the account's people lists (NIP-51 follow set), by its `d` tag. */
+    data class People(
+        val d: String,
+    ) : Feed
 }
 
 data class HomeState(
     val feed: Feed = Feed.Following,
     /** The account's followed hashtags, each a chip of its own. */
     val hashtags: List<String> = emptyList(),
+    /** The account's people lists, each a chip of its own. */
+    val lists: List<PeopleList> = emptyList(),
     val notes: List<Note> = emptyList(),
     /** The Reads feed. */
     val articles: List<Article> = emptyList(),
@@ -67,6 +76,7 @@ class HomeViewModel
         private val repository: NostrRepository,
         private val refresh: NostrRefresh,
         private val articles: Articles,
+        private val peopleLists: PeopleLists,
     ) : ViewModel() {
         private val account = accounts.account.map { it?.key }.distinctUntilChanged()
         private val feed = MutableStateFlow<Feed>(Feed.Following)
@@ -78,15 +88,38 @@ class HomeViewModel
             val refreshed: Set<Feed> = emptySet(),
         )
 
+        private val lists =
+            account
+                .flatMapLatest { peopleLists.lists(it) }
+                .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
         private val notes =
             combine(account, feed, limit) { key, feed, limit -> Triple(key, feed, limit) }
                 .flatMapLatest { (key, feed, limit) ->
                     when {
-                        feed is Feed.Hashtag -> repository.hashtagFeed(feed.tag, limit)
-                        feed == Feed.Global -> repository.globalFeed(limit)
-                        feed == Feed.Reads -> flowOf(emptyList())
-                        key != null -> repository.homeFeed(key, limit)
-                        else -> flowOf(emptyList())
+                        feed is Feed.People && key != null -> {
+                            members(feed.d).flatMapLatest { repository.homeFeed(key, limit, members = it) }
+                        }
+
+                        feed is Feed.Hashtag -> {
+                            repository.hashtagFeed(feed.tag, limit)
+                        }
+
+                        feed == Feed.Global -> {
+                            repository.globalFeed(limit)
+                        }
+
+                        feed == Feed.Reads -> {
+                            flowOf(emptyList())
+                        }
+
+                        key != null -> {
+                            repository.homeFeed(key, limit)
+                        }
+
+                        else -> {
+                            flowOf(emptyList())
+                        }
                     }
                 }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
@@ -114,6 +147,7 @@ class HomeViewModel
                     followsNobody = feed == Feed.Following && refreshed && follows == 0,
                 )
             }.combine(reads) { state, reads -> state.copy(articles = reads) }
+                .combine(lists) { state, lists -> state.copy(lists = lists) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeState())
 
         init {
@@ -137,6 +171,13 @@ class HomeViewModel
                 hashtags.collect { tags ->
                     val current = feed.value
                     if (current is Feed.Hashtag && current.tag !in tags) select(Feed.Following)
+                }
+            }
+            // So does a people list deleted.
+            viewModelScope.launch {
+                lists.collect { lists ->
+                    val current = feed.value
+                    if (current is Feed.People && lists.none { it.d == current.d }) select(Feed.Following)
                 }
             }
             // Names and pictures for authors the cache doesn't know yet.
@@ -182,12 +223,19 @@ class HomeViewModel
                         Feed.Reads -> {
                             account.first()?.let { articles.syncFeed(it) }
                         }
+
+                        is Feed.People -> {
+                            account.first()?.let { refresh.syncHome(it, members = members(target.d).first()) }
+                        }
                     }
                 } finally {
                     status.update { it.copy(refreshing = false, refreshed = it.refreshed + target) }
                 }
             }
         }
+
+        private fun members(d: String) =
+            lists.map { lists -> lists.firstOrNull { it.d == d }?.members.orEmpty() }.distinctUntilChanged()
 
         /** The list is near its end: show more of what the cache holds. */
         fun loadMore() {

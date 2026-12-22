@@ -74,6 +74,7 @@ import pt.aguiarvieira.sigil.feature.profile.BookmarksRoute
 import pt.aguiarvieira.sigil.feature.profile.EditProfileRoute
 import pt.aguiarvieira.sigil.feature.profile.FollowsRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
+import pt.aguiarvieira.sigil.feature.profile.ListsRoute
 import pt.aguiarvieira.sigil.feature.profile.MutedRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.profile.SettingsRoute
@@ -336,6 +337,7 @@ private fun Shell(
                             onOpenFollows = openFollows,
                             onOpenBookmarks = { backStack.add(BookmarksKey) },
                             onOpenSettings = { backStack.add(SettingsKey()) },
+                            onOpenLists = { backStack.add(ListsKey) },
                         )
                     }
                     entry<ArticleKey>(metadata = detail) { key ->
@@ -374,6 +376,7 @@ private fun Shell(
                                 onOpenFollows = openFollows,
                                 onOpenBookmarks = { backStack.add(BookmarksKey) },
                                 onOpenSettings = { backStack.add(SettingsKey()) },
+                                onOpenLists = { backStack.add(ListsKey) },
                             )
                         }
                     }
@@ -409,6 +412,7 @@ private fun Shell(
                         )
                     }
                     entry<WalletKey> { WalletRoute(onBack = back) }
+                    entry<ListsKey> { ListsRoute(onBack = back) }
                     entry<ChangeSignerKey> { OnboardingRoute(changeSigner = true, onBack = back) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(

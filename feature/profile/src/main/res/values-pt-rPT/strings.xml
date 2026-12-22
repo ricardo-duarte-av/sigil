@@ -157,4 +157,17 @@
         <item quantity="other">%d sats</item>
     </plurals>
     <string name="settings_wallet_open">Saldo e histórico</string>
+    <string name="lists_title">Listas</string>
+    <string name="lists_hint">Cada lista é um feed próprio no Início. Adicione pessoas a partir dos perfis.</string>
+    <string name="lists_add_title">Adicionar a uma lista</string>
+    <string name="lists_add">Adicionar a uma lista</string>
+    <string name="lists_new">Nova lista</string>
+    <string name="lists_create">Criar</string>
+    <string name="lists_delete">Apagar lista</string>
+    <string name="lists_delete_confirm">Apagar “%1$s”?</string>
+    <plurals name="lists_members">
+        <item quantity="one">%d pessoa</item>
+        <item quantity="many">%d pessoas</item>
+        <item quantity="other">%d pessoas</item>
+    </plurals>
 </resources>

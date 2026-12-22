@@ -9,6 +9,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import pt.aguiarvieira.sigil.core.data.dm.Nip04
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.reaction.NostrEmoji
 import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
 import pt.aguiarvieira.sigil.core.database.DeletionEntity
@@ -117,20 +118,61 @@ class EventIngestor
                     ingestArticle(event)
                 }
 
+                PeopleLists.KIND_FOLLOW_SET -> {
+                    ingestPeopleList(event)
+                }
+
                 KIND_DELETION -> {
-                    // NIP-09: an author retracts their own events; a deletion can't touch anyone else's.
-                    val ids = Nip10.tagValues(event.tags, "e").filter(::isHexKey).distinct()
-                    if (ids.isNotEmpty()) {
-                        dao.deleteEvents(
-                            ids.map { DeletionEntity(it, event.pubKey) },
-                            ids,
-                            event.pubKey
-                        )
-                    }
+                    ingestDeletion(event)
                 }
 
                 else -> {}
             }
+        }
+
+        /**
+         * NIP-09: an author retracts their own events (`e`), or the versions of their people lists
+         * up to the deletion (`a`). A deletion can't touch anyone else's.
+         */
+        private suspend fun ingestDeletion(event: Event) {
+            Nip10.tagValues(event.tags, "a").forEach { address ->
+                val parts = address.split(":", limit = ADDRESS_PARTS)
+                val ownList =
+                    parts.size == ADDRESS_PARTS && parts[0] == "${PeopleLists.KIND_FOLLOW_SET}" &&
+                        parts[1] == event.pubKey
+                if (ownList) {
+                    dao.deletePeopleList(
+                        PeopleLists.storedAddress(event.pubKey, parts[2]),
+                        event.pubKey,
+                        event.createdAt
+                    )
+                }
+            }
+            val ids = Nip10.tagValues(event.tags, "e").filter(::isHexKey).distinct()
+            if (ids.isNotEmpty()) dao.deleteEvents(ids.map { DeletionEntity(it, event.pubKey) }, ids, event.pubKey)
+        }
+
+        /** NIP-51 follow sets; the old kind-30000 mute and pin lists aren't people lists. */
+        private suspend fun ingestPeopleList(event: Event) {
+            val d = Nip10.tagValues(event.tags, "d").firstOrNull()?.takeIf { it !in PeopleLists.LEGACY } ?: return
+            val title =
+                (Nip10.tagValues(event.tags, "title") + Nip10.tagValues(event.tags, "name"))
+                    .firstOrNull { it.isNotBlank() } ?: d
+            dao.upsertPeopleListIfNewer(
+                address = PeopleLists.storedAddress(event.pubKey, d),
+                pubkey = event.pubKey,
+                d = d,
+                createdAt = event.createdAt,
+                title = title,
+                members =
+                    Nip10
+                        .tagValues(event.tags, "p")
+                        .filter(::isHexKey)
+                        .distinct()
+                        .joinToString("\n"),
+                tags = tagsToJson(event.tags),
+                content = event.content,
+            )
         }
 
         /** NIP-23: the newest version per author and `d` tag. */
@@ -268,6 +310,7 @@ class EventIngestor
             const val KIND_DELETION = 5
             private const val MILLIS = 1000L
             private const val DAY = 24 * 60 * 60L
+            private const val ADDRESS_PARTS = 3
 
             private val HEX_KEY = Regex("^[0-9a-f]{64}$")
 

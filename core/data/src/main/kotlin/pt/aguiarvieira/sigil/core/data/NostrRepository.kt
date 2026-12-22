@@ -73,14 +73,18 @@ class NostrRepository
                     .orEmpty()
             }
 
-        /** Top-level notes and reposts by the accounts [account] follows, and their own. */
+        /**
+         * Top-level notes and reposts by the accounts [account] follows, and their own; or, given
+         * [members] (a people list's), by those alone.
+         */
         fun homeFeed(
             account: PublicKey,
             limit: Int,
+            members: List<String>? = null,
         ): Flow<List<Note>> =
-            follows(account)
-                .flatMapLatest { follows ->
-                    dao.feed(follows + account.hex, limit).map { rows -> rows.mapNotNull { it.toNote() } }
+            (if (members != null) flowOf(members) else follows(account).map { it + account.hex })
+                .flatMapLatest { authors ->
+                    dao.feed(authors, limit).map { rows -> rows.mapNotNull { it.toNote() } }
                 }.unmuted()
 
         /** Every top-level note the cache holds: what the starter relays sent for Global, and all else seen. */

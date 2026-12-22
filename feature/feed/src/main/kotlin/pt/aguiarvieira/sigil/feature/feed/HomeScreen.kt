@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.data.lists.PeopleList
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.ArticleCard
@@ -107,7 +108,10 @@ fun HomeRoute(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.feed_title)) },
-                subtitle = { Text(state.feed.label()) },
+                subtitle = {
+                    val list = (state.feed as? Feed.People)?.let { feed -> state.lists.firstOrNull { it.d == feed.d } }
+                    Text(list?.title ?: state.feed.label())
+                },
                 scrollBehavior = topBarScroll,
             )
         },
@@ -146,8 +150,8 @@ fun HomeRoute(
                 item(key = "switcher") {
                     FeedSwitcher(state.feed, viewModel::select, Modifier.padding(vertical = 4.dp))
                 }
-                if (state.hashtags.isNotEmpty()) {
-                    item(key = "hashtags") { HashtagChips(state.hashtags, state.feed, viewModel::select) }
+                if (state.hashtags.isNotEmpty() || state.lists.isNotEmpty()) {
+                    item(key = "hashtags") { FeedChips(state.lists, state.hashtags, state.feed, viewModel::select) }
                 }
                 val empty = if (state.feed == Feed.Reads) state.articles.isEmpty() else state.notes.isEmpty()
                 if (empty) {
@@ -202,6 +206,7 @@ private fun Feed.label(): String =
         Feed.Global -> stringResource(R.string.feed_global)
         Feed.Reads -> stringResource(R.string.feed_reads)
         is Feed.Hashtag -> "#$tag"
+        is Feed.People -> stringResource(R.string.feed_list)
     }
 
 private val SWITCHER = listOf(Feed.Following, Feed.Reads, Feed.Global)
@@ -236,22 +241,23 @@ private fun FeedSwitcher(
     }
 }
 
-/** One chip per followed hashtag, below the switcher; the selected one is the feed shown. */
+/** One chip per people list, then per followed hashtag, below the switcher; the selected one is the feed shown. */
 @Composable
-private fun HashtagChips(
+private fun FeedChips(
+    lists: List<PeopleList>,
     hashtags: List<String>,
     selected: Feed,
     onSelect: (Feed) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val chips = lists.map { Feed.People(it.d) to it.title } + hashtags.map { Feed.Hashtag(it) to "#$it" }
     LazyRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(hashtags, key = { it }) { tag ->
-            val feed = Feed.Hashtag(tag)
+        items(chips, key = { it.first.toString() }) { (feed, label) ->
             val checked = selected == feed
             FilterChip(
                 selected = checked,
                 onClick = { onSelect(feed) },
-                label = { Text("#$tag") },
+                label = { Text(label) },
                 leadingIcon =
                     if (checked) {
                         { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
@@ -300,6 +306,7 @@ private fun EmptyFeed(
                     Feed.Global -> stringResource(R.string.feed_empty_global)
                     Feed.Reads -> stringResource(R.string.feed_empty_reads)
                     is Feed.Hashtag -> stringResource(R.string.hashtag_empty, feed.tag)
+                    is Feed.People -> stringResource(R.string.feed_empty_list)
                 }
             Text(
                 message,

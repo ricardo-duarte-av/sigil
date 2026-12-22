@@ -260,3 +260,18 @@ data class ArticleEntity(
     /** Its `t` tags, one per line. */
     val hashtags: String,
 )
+
+/** A NIP-51 follow set (kind 30000): a named list of people, the newest version per `d` tag. */
+@Entity(tableName = "people_lists", indices = [Index("pubkey")])
+data class PeopleListEntity(
+    @PrimaryKey val address: String,
+    val pubkey: String,
+    val d: String,
+    val createdAt: Long,
+    val title: String,
+    /** Member keys (hex), one per line, in list order. */
+    val members: String,
+    /** The whole tag list as JSON, so edits keep what Sigil doesn't show. */
+    val tags: String,
+    val content: String,
+)

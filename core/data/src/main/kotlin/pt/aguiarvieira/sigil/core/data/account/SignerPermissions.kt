@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.core.data.account
 
 import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.media.Blossom
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.zap.Zapper
@@ -26,6 +27,7 @@ object SignerPermissions {
             EventIngestor.KIND_MUTE_LIST,
             EventIngestor.KIND_RELAY_LIST,
             EventIngestor.KIND_BOOKMARKS,
+            PeopleLists.KIND_FOLLOW_SET,
             EventIngestor.KIND_INTERESTS,
             Nip17.KIND_DM_RELAYS,
             DataModule.KIND_RELAY_AUTH,

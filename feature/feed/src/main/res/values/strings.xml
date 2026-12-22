@@ -27,4 +27,6 @@
     <string name="hashtag_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
     <string name="feed_reads">Reads</string>
     <string name="feed_empty_reads">No articles from the people you follow yet. Long-form posts (NIP-23) show up here.</string>
+    <string name="feed_list">List</string>
+    <string name="feed_empty_list">Nothing from the people in this list yet. Add people from their profiles.</string>
 </resources>

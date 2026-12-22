@@ -27,4 +27,6 @@
     <string name="hashtag_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
     <string name="feed_reads">Leituras</string>
     <string name="feed_empty_reads">Ainda não há artigos de quem segue. As publicações longas (NIP-23) aparecem aqui.</string>
+    <string name="feed_list">Lista</string>
+    <string name="feed_empty_list">Ainda nada das pessoas desta lista. Adicione pessoas a partir dos perfis.</string>
 </resources>

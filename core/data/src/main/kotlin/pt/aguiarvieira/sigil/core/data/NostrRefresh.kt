@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_BOOKMARKS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
@@ -61,9 +62,15 @@ class NostrRefresh
                 }
             }
 
-        /** The newest notes of everyone [account] follows, each read from their own write relays. */
-        suspend fun syncHome(account: PublicKey) {
-            val authors = followedAuthors(account)
+        /**
+         * The newest notes of everyone [account] follows (or of [members], a people list's), each
+         * read from their own write relays.
+         */
+        suspend fun syncHome(
+            account: PublicKey,
+            members: List<String>? = null,
+        ) {
+            val authors = members ?: followedAuthors(account)
             syncProfilesAndRelayLists(authors)
             val routes = router.route(authors)
             sync.fetchRouted(
@@ -241,6 +248,7 @@ class NostrRefresh
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
             val ACCOUNT_KINDS =
                 listOf(
+                    PeopleLists.KIND_FOLLOW_SET,
                     KIND_METADATA,
                     KIND_FOLLOWS,
                     KIND_RELAY_LIST,

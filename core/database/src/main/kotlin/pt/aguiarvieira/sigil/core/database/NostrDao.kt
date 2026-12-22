@@ -105,6 +105,42 @@ interface NostrDao {
         hashtags: String,
     )
 
+    /** Keeps [list] unless a newer version of the same address is already stored. */
+    @Query(
+        """
+        INSERT INTO people_lists (address, pubkey, d, createdAt, title, members, tags, content)
+        VALUES (:address, :pubkey, :d, :createdAt, :title, :members, :tags, :content)
+        ON CONFLICT(address) DO UPDATE SET createdAt = excluded.createdAt, title = excluded.title,
+        members = excluded.members, tags = excluded.tags, content = excluded.content
+        WHERE excluded.createdAt > people_lists.createdAt
+        """,
+    )
+    suspend fun upsertPeopleListIfNewer(
+        address: String,
+        pubkey: String,
+        d: String,
+        createdAt: Long,
+        title: String,
+        members: String,
+        tags: String,
+        content: String,
+    )
+
+    /** [pubkey]'s people lists, by title. */
+    @Query("SELECT * FROM people_lists WHERE pubkey = :pubkey ORDER BY title COLLATE NOCASE")
+    fun peopleLists(pubkey: String): Flow<List<PeopleListEntity>>
+
+    @Query("SELECT * FROM people_lists WHERE address = :address")
+    suspend fun peopleListNow(address: String): PeopleListEntity?
+
+    /** NIP-09 for an addressable list: drops the version [pubkey] deleted, if not newer than [before]. */
+    @Query("DELETE FROM people_lists WHERE address = :address AND pubkey = :pubkey AND createdAt <= :before")
+    suspend fun deletePeopleList(
+        address: String,
+        pubkey: String,
+        before: Long,
+    )
+
     /** Articles by [authors], newest first. */
     @Query("SELECT * FROM articles WHERE pubkey IN (:authors) ORDER BY publishedAt DESC LIMIT :limit")
     fun articles(

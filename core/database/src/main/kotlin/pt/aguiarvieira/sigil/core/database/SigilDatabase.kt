@@ -28,8 +28,9 @@ import kotlinx.coroutines.Dispatchers
         DeletionEntity::class,
         BookmarkListEntity::class,
         ArticleEntity::class,
+        PeopleListEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -149,5 +150,20 @@ internal val MIGRATION_9_10 =
                 "CREATE INDEX IF NOT EXISTS `index_articles_pubkey_publishedAt` " +
                     "ON `articles` (`pubkey`, `publishedAt`)",
             )
+        }
+    }
+
+/** NIP-51 follow sets: people lists that make feeds. */
+internal val MIGRATION_10_11 =
+    object : Migration(10, 11) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `people_lists` (`address` TEXT NOT NULL, `pubkey` TEXT NOT NULL,
+                `d` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `title` TEXT NOT NULL, `members` TEXT NOT NULL,
+                `tags` TEXT NOT NULL, `content` TEXT NOT NULL, PRIMARY KEY(`address`))
+                """.trimIndent(),
+            )
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_people_lists_pubkey` ON `people_lists` (`pubkey`)")
         }
     }
