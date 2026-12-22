@@ -136,14 +136,6 @@ private fun TransactionRow(
                     if (transaction.incoming) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
             )
         },
-        headlineContent = {
-            Text(
-                transaction.description
-                    ?: stringResource(if (transaction.incoming) R.string.wallet_received else R.string.wallet_sent),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             val pending = if (transaction.settled) "" else " · " + stringResource(R.string.wallet_pending)
             Text(relativeTime(transaction.createdAt) + pending)
@@ -154,7 +146,14 @@ private fun TransactionRow(
                 style = MaterialTheme.typography.labelLarge,
             )
         },
-    )
+    ) {
+        Text(
+            transaction.description
+                ?: stringResource(if (transaction.incoming) R.string.wallet_received else R.string.wallet_sent),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
