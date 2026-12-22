@@ -31,11 +31,13 @@ class NostrSync
          * Fetches what [relays] have stored for [filters] into the cache, returning once every relay
          * has sent EOSE, refused, or failed to connect, or after [timeoutMillis]. Slow or dead relays
          * don't hold the UI hostage. Returns the number of events received; [onEvent] sees each.
+         * Without [ingest], events only go to [onEvent] (someone else's follow lists, say).
          */
         suspend fun fetch(
             relays: Collection<RelayUrl>,
             filters: List<Filter>,
             timeoutMillis: Long = FETCH_TIMEOUT_MS,
+            ingest: Boolean = true,
             onEvent: (Event) -> Unit = {},
         ): Int {
             if (relays.isEmpty() || filters.isEmpty()) return 0
@@ -48,7 +50,7 @@ class NostrSync
                     .takeWhile { signal ->
                         when (signal) {
                             is RelayMessage.Received -> {
-                                ingestor.ingest(signal.event)
+                                if (ingest) ingestor.ingest(signal.event)
                                 onEvent(signal.event)
                                 received++
                             }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_title">Sigil</string>
+    <string name="feed_following">A seguir</string>
+    <string name="feed_global">Global</string>
+    <string name="action_compose">Escrever</string>
+    <string name="action_search">Pesquisar</string>
+    <string name="action_relays">Relays</string>
+    <string name="feed_empty_following">Ainda nada por aqui. As notas de quem segue aparecem quando os relays responderem, por isso puxe para atualizar. Se não segue ninguém, experimente o Global.</string>
+    <string name="feed_empty_global">À espera dos relays… puxe para atualizar.</string>
+    <string name="feed_follows_nobody_title">Ainda não segue ninguém</string>
+    <string name="feed_follows_nobody">Encontre pessoas no Global: toque num nome para abrir o perfil e depois em Seguir. As notas dessas pessoas aparecem aqui.</string>
+    <string name="feed_explore_global">Explorar o Global</string>
+    <string name="search_hint">Pesquisar pessoas e notas</string>
+    <string name="search_intro">Encontre pessoas pelo nome ou endereço Nostr, notas pelas palavras, ou #hashtags. Cole um npub ou a ligação de uma nota para a abrir.</string>
+    <string name="search_people">Pessoas</string>
+    <string name="search_notes">Notas</string>
+    <string name="search_nothing">Nada encontrado para “%1$s”.</string>
+    <string name="back">Voltar</string>
+    <string name="hashtag_subtitle">Hashtag</string>
+    <string name="hashtag_follow">Seguir</string>
+    <string name="hashtag_following">A seguir</string>
+    <string name="hashtag_empty">Ainda não há notas com #%1$s nestes relays. Puxe para atualizar.</string>
+    <string name="hashtag_followed">A seguir #%1$s. Tem o seu próprio separador no Início.</string>
+    <string name="hashtag_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para seguir hashtags.</string>
+    <string name="hashtag_queued">Nenhum relay respondeu. A alteração ficou em fila e será reenviada.</string>
+    <string name="hashtag_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+</resources>

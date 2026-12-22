@@ -13,9 +13,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -27,6 +30,8 @@ import pt.aguiarvieira.sigil.core.data.Profile
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.LocalAccounts
 import pt.aguiarvieira.sigil.core.data.account.Signer
+import pt.aguiarvieira.sigil.core.data.identity.Nip05
+import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteInteractionsViewModel
@@ -48,6 +53,10 @@ data class ProfileState(
     val followBusy: Boolean = false,
     /** The signed-in account muted this one: its notes are hidden from feeds. */
     val muted: Boolean = false,
+    /** Hashtags the account follows (own profile only). */
+    val hashtags: List<String> = emptyList(),
+    /** What the NIP-05 domain said about this profile's address; null while asking (or no address). */
+    val nip05: Nip05Status? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +70,7 @@ class ProfileViewModel
         private val accounts: AccountStore,
         private val actions: NostrActions,
         private val localAccounts: LocalAccounts,
+        nip05: Nip05,
     ) : ViewModel() {
         private val key = requireNotNull(PublicKey.parse(keyHex)) { "Not a public key: $keyHex" }
         private val loading = MutableStateFlow(true)
@@ -80,13 +90,31 @@ class ProfileViewModel
                 repository.mutes.map { key.hex in it.people }
             ) { followed, muted -> followed to muted }
 
+        /** The profile's NIP-05 address, checked against its key each time the address changes. */
+        private val nip05Status =
+            repository
+                .profile(key)
+                .map { it?.nip05?.takeIf(String::isNotBlank) }
+                .distinctUntilChanged()
+                .mapLatest { address -> address?.let { nip05.verify(it, key) } }
+                .onStart { emit(null) }
+
         private val content =
-            combine(repository.profile(key), repository.notesBy(key, NOTES_LIMIT), repository.follows(key)) {
-                profile,
-                notes,
-                follows,
-                ->
-                ProfileState(key = key, profile = profile, notes = notes, following = follows.size)
+            combine(
+                repository.profile(key),
+                repository.notesBy(key, NOTES_LIMIT),
+                repository.follows(key),
+                repository.followedHashtags,
+                nip05Status,
+            ) { profile, notes, follows, hashtags, nip05 ->
+                ProfileState(
+                    key = key,
+                    profile = profile,
+                    notes = notes,
+                    following = follows.size,
+                    hashtags = hashtags,
+                    nip05 = nip05,
+                )
             }
 
         val state: StateFlow<ProfileState> =
@@ -99,6 +127,7 @@ class ProfileViewModel
             ) { base, account, loading, (followed, muted), busy ->
                 base.copy(
                     isOwn = account?.key == key,
+                    hashtags = if (account?.key == key) base.hashtags else emptyList(),
                     readOnly = account?.key == key && account.signer == Signer.ReadOnly,
                     localKey = account?.key == key && account.signer == Signer.Local,
                     loading = loading,

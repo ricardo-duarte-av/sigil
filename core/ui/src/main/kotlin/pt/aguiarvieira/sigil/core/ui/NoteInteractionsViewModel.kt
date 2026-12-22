@@ -28,10 +28,12 @@ import javax.inject.Inject
 data class InteractionState(
     val interactions: Interactions = Interactions(),
     val canWrite: Boolean = false,
+    /** The signed-in account (hex): its own notes can be deleted. */
+    val me: String? = null,
 )
 
 /** What a write attempt has to tell the user. */
-enum class WriteMessage { ReadOnly, Queued, Failed, Reposted, Muted }
+enum class WriteMessage { ReadOnly, Queued, Failed, Reposted, Muted, Followed, Deleted }
 
 /** Likes and reposts from any list of notes, shared by every screen that shows them. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,7 +52,7 @@ class NoteInteractionsViewModel
                         flowOf(InteractionState())
                     } else {
                         repository.interactions(account.key).map {
-                            InteractionState(it, canWrite = account.signer != Signer.ReadOnly)
+                            InteractionState(it, canWrite = account.signer != Signer.ReadOnly, me = account.key.hex)
                         }
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), InteractionState())
@@ -71,6 +73,18 @@ class NoteInteractionsViewModel
         /** Adds [target] to the mute list; what it hides disappears from every feed. */
         fun mute(target: MuteTarget) {
             write(done = WriteMessage.Muted) { actions.mute(target) }
+        }
+
+        fun bookmark(
+            noteId: String,
+            add: Boolean,
+        ) {
+            write { actions.bookmark(noteId, add) }
+        }
+
+        /** NIP-09: retracts one of the account's own notes. */
+        fun delete(noteId: String) {
+            write(done = WriteMessage.Deleted) { actions.delete(noteId) }
         }
 
         private fun write(

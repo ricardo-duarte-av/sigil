@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.material3.Player
 import coil3.compose.AsyncImage
+import coil3.decode.BitmapFactoryDecoder
+import coil3.request.ImageRequest
 import pt.aguiarvieira.sigil.core.nostr.Blurhash
 import pt.aguiarvieira.sigil.core.nostr.MediaMeta
 
@@ -110,28 +114,65 @@ fun MediaGallery(
     open?.let { start -> MediaViewer(items, start, onDismiss = { open = null }) }
 }
 
+/**
+ * One item. With media loading off (or on a metered network in "on Wi‑Fi" mode) an image shows its
+ * blurhash and loads on the first tap; the next tap opens it.
+ */
 @Composable
 private fun MediaTile(
     item: NoteMediaItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val policy = LocalMediaPolicy.current
+    var tapped by rememberSaveable(item.url) { mutableStateOf(false) }
+    val show = item.video || policy.autoLoad || tapped
     val description = item.meta?.alt ?: stringResource(if (item.video) R.string.media_play else R.string.media_open)
     Box(
-        modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(onClick = onClick),
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable(onClick = { if (show) onClick() else tapped = true }),
         contentAlignment = Alignment.Center,
     ) {
         BlurhashBackground(item.meta?.blurhash)
-        if (item.video) {
-            PlayBadge(description)
-        } else {
-            AsyncImage(
-                model = item.url,
-                contentDescription = description,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
+        when {
+            item.video -> PlayBadge(description)
+            show -> NoteImage(item.url, description, ContentScale.Crop, Modifier.matchParentSize())
+            else -> LoadBadge(stringResource(R.string.media_load))
         }
+    }
+}
+
+/** An image, held to its first frame when animations are off. */
+@Composable
+private fun NoteImage(
+    url: String,
+    description: String?,
+    scale: ContentScale,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val animate = LocalMediaPolicy.current.animate
+    val request =
+        remember(url, animate) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .apply { if (!animate) decoderFactory(BitmapFactoryDecoder.Factory()) }
+                .build()
+        }
+    AsyncImage(model = request, contentDescription = description, contentScale = scale, modifier = modifier)
+}
+
+@Composable
+private fun LoadBadge(description: String) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Icon(
+            Icons.Filled.Download,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(12.dp).size(32.dp),
+        )
     }
 }
 
@@ -219,10 +260,10 @@ private fun ZoomableImage(item: NoteMediaItem) {
         }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         BlurhashBackground(item.meta?.blurhash)
-        AsyncImage(
-            model = item.url,
-            contentDescription = item.meta?.alt,
-            contentScale = ContentScale.Fit,
+        NoteImage(
+            url = item.url,
+            description = item.meta?.alt,
+            scale = ContentScale.Fit,
             modifier =
                 Modifier
                     .fillMaxSize()

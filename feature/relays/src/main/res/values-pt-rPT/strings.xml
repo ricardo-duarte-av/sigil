@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="relays_title">Relays</string>
+    <string name="relays_subtitle">A sua lista de relays NIP-65</string>
+    <string name="back">Voltar</string>
+    <string name="relays_explain">Os outros leem as suas notas nos seus relays de escrita e enviam-lhe respostas e menções nos seus relays de leitura.</string>
+    <string name="relays_none">Ainda não há lista de relays. Adicione alguns abaixo; até lá, o Sigil publica em relays públicos conhecidos.</string>
+    <string name="relay_read">Leitura</string>
+    <string name="relay_write">Escrita</string>
+    <string name="relay_remove">Remover %1$s</string>
+    <string name="relay_add_label">Adicionar um relay (wss://…)</string>
+    <string name="relay_add">Adicionar</string>
+    <string name="relay_add_error">Isso não é o endereço de um relay.</string>
+    <string name="relays_suggested">Sugestões</string>
+    <string name="relays_save">Guardar</string>
+    <string name="relays_saved">Lista de relays publicada em %1$d de %2$d relays</string>
+    <string name="relays_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura para editar a lista de relays.</string>
+    <string name="relays_queued">Nenhum relay respondeu. A lista ficou em fila e será reenviada.</string>
+    <string name="relays_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="relay_status_connected">Ligado</string>
+    <string name="relay_status_connecting">A ligar</string>
+    <string name="relay_status_waiting">Inacessível, a tentar de novo</string>
+    <string name="relay_status_idle">Inativo</string>
+</resources>

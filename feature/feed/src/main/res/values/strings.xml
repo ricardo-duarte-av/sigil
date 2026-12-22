@@ -16,4 +16,13 @@
     <string name="search_people">People</string>
     <string name="search_notes">Notes</string>
     <string name="search_nothing">Nothing found for “%1$s”.</string>
+    <string name="back">Back</string>
+    <string name="hashtag_subtitle">Hashtag</string>
+    <string name="hashtag_follow">Follow</string>
+    <string name="hashtag_following">Following</string>
+    <string name="hashtag_empty">No notes with #%1$s on these relays yet. Pull to refresh.</string>
+    <string name="hashtag_followed">Following #%1$s. It has its own chip on Home.</string>
+    <string name="hashtag_read_only">This account is read-only. Sign in with a signer app to follow hashtags.</string>
+    <string name="hashtag_queued">No relay answered. The change is queued and will be retried.</string>
+    <string name="hashtag_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
 </resources>

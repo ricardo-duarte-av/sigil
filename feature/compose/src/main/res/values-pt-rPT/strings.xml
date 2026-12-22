@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_new">Nova nota</string>
+    <string name="compose_reply">Responder</string>
+    <string name="compose_quote">Citar</string>
+    <string name="compose_hint">O que se passa?</string>
+    <string name="compose_post">Publicar</string>
+    <string name="compose_close">Fechar</string>
+    <string name="compose_read_only">Esta conta é só de leitura. Inicie sessão com uma app de assinatura (por exemplo, o Amber) para publicar.</string>
+    <string name="compose_posted">Publicada em %1$d de %2$d relays</string>
+    <string name="compose_queued">Nenhum relay respondeu. A nota ficou em fila e será reenviada.</string>
+    <string name="compose_failed">Não foi possível assinar: a app de assinatura recusou ou não respondeu.</string>
+    <string name="compose_add_media">Adicionar fotos ou vídeos</string>
+    <string name="compose_upload_failed">O envio falhou. %1$s</string>
+    <string name="compose_retry">Tentar enviar de novo</string>
+    <string name="compose_remove">Remover</string>
+    <string name="compose_alt">ALT</string>
+    <string name="compose_alt_add">Adicionar texto alternativo</string>
+    <string name="compose_alt_edit">Editar texto alternativo</string>
+    <string name="compose_alt_title">Descreva esta imagem</string>
+    <string name="compose_alt_hint">O texto alternativo é lido em voz alta a quem não consegue ver a imagem.</string>
+    <string name="compose_alt_save">Guardar</string>
+    <string name="compose_alt_cancel">Cancelar</string>
+</resources>

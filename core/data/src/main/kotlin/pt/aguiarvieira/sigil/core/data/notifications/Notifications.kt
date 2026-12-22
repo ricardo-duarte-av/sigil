@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.sync.OutboxRouter
+import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NotificationRow
 import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
@@ -29,9 +30,9 @@ import javax.inject.Singleton
 private val Context.notificationStore by preferencesDataStore(name = "notifications")
 
 /** What a notification is about. */
-enum class NotificationKind { Reply, Repost, Reaction }
+enum class NotificationKind { Reply, Repost, Reaction, Zap }
 
-/** A reply, mention, repost or reaction by [actor]. */
+/** A reply, mention, repost, reaction or zap by [actor]. */
 data class Notification(
     val id: String,
     val kind: NotificationKind,
@@ -45,6 +46,8 @@ data class Notification(
     val content: String,
     /** The text of [noteId], if cached. */
     val noteContent: String?,
+    /** For [NotificationKind.Zap]: how many sats. */
+    val sats: Long = 0,
 )
 
 /**
@@ -140,9 +143,21 @@ class Notifications
                 when (this.kind) {
                     KIND_NOTE -> NotificationKind.Reply
                     KIND_REACTION -> NotificationKind.Reaction
+                    ZapReceipts.KIND -> NotificationKind.Zap
                     else -> NotificationKind.Repost
                 }
-            return Notification(id, kind, key, actorName, actorPicture, createdAt, noteId, content, noteContent)
+            return Notification(
+                id,
+                kind,
+                key,
+                actorName,
+                actorPicture,
+                createdAt,
+                noteId,
+                content,
+                noteContent,
+                sats = msats / MSATS_PER_SAT,
+            )
         }
 
         companion object {
@@ -152,7 +167,8 @@ class Notifications
             private const val KIND_NOTE = 1
             private const val KIND_METADATA = 0
             private const val KIND_REACTION = 7
-            private val KINDS = listOf(1, 6, 7, 16)
+            private const val MSATS_PER_SAT = 1000
+            private val KINDS = listOf(1, 6, 7, 16, ZapReceipts.KIND)
 
             private fun pTag(account: PublicKey) = "%[\"p\",\"${account.hex}\"%"
 

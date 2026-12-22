@@ -27,6 +27,9 @@ enum class KeySlot(
 
     /** The throwaway NIP-46 client key that talks to a bunker on the account's behalf. */
     BunkerClient("sigil_bunker_client_key", "bunker_client_key.bin"),
+
+    /** The NIP-47 Wallet Connect secret: the key that may ask the user's wallet to pay. */
+    Wallet("sigil_nwc_key", "nwc_key.bin"),
 }
 
 /**

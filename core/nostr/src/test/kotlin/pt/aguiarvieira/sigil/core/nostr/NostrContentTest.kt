@@ -30,4 +30,18 @@ class NostrContentTest {
     fun `plain text is one part`() {
         assertEquals(listOf(ContentPart.Text("just words")), NostrContent.parse("just words"))
     }
+
+    @Test
+    fun `hashtags, but not fragments, entities or numbers`() {
+        val parts = NostrContent.parse("New #Wallpapers and #nostr_art! see https://x.io/a#frag, a#b &#39; #1")
+
+        assertEquals(ContentPart.Text("New "), parts[0])
+        assertEquals(ContentPart.Hashtag("wallpapers", "#Wallpapers"), parts[1])
+        assertEquals(ContentPart.Text(" and "), parts[2])
+        assertEquals(ContentPart.Hashtag("nostr_art", "#nostr_art"), parts[3])
+        assertEquals(ContentPart.Text("! see "), parts[4])
+        assertEquals(ContentPart.Link("https://x.io/a#frag"), parts[5])
+        assertEquals(ContentPart.Text(", a#b &#39; #1"), parts[6])
+        assertEquals(7, parts.size)
+    }
 }

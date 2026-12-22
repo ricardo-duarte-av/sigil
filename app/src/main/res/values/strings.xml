@@ -9,7 +9,7 @@
     <string name="coming_soon">Arriving in a later milestone</string>
     <string name="channel_messages">Private messages</string>
     <string name="channel_mentions">Replies and mentions</string>
-    <string name="channel_activity">Likes and reposts</string>
+    <string name="channel_activity">Likes, reposts and zaps</string>
     <string name="notify_you">You</string>
     <string name="notify_message_hidden">New private message</string>
     <plurals name="notify_locked">
@@ -23,10 +23,17 @@
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
     </plurals>
+    <plurals name="notify_zaps">
+        <item quantity="one">%1$d zap</item>
+        <item quantity="other">%1$d zaps</item>
+    </plurals>
     <plurals name="notify_reposts">
         <item quantity="one">%1$d repost</item>
         <item quantity="other">%1$d reposts</item>
     </plurals>
     <string name="detail_pick_note">Open a note to read it here</string>
     <string name="detail_pick_chat">Pick a conversation</string>
+    <string name="channel_live">Live connection</string>
+    <string name="live_title">Live notifications on</string>
+    <string name="live_text">Listening on your inbox relays for messages and replies</string>
 </resources>

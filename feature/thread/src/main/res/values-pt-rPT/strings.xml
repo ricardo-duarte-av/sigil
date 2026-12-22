@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thread_title">Conversa</string>
+    <string name="back">Voltar</string>
+    <string name="thread_not_found">Esta nota ainda não chegou de nenhum relay.</string>
+</resources>

@@ -43,3 +43,22 @@ import kotlinx.serialization.Serializable
 
 /** The account's mute list. */
 @Serializable data object MutedKey : NavKey
+
+/** A hashtag's feed, by lowercase tag without `#`. */
+@Serializable data class HashtagKey(
+    val tag: String,
+) : NavKey
+
+/** Who [pubkey] follows, or (with [followers]) who follows it. */
+@Serializable data class FollowsKey(
+    val pubkey: String,
+    val followers: Boolean,
+) : NavKey
+
+/** The account's bookmarks. */
+@Serializable data object BookmarksKey : NavKey
+
+/** App settings; [walletUri] is a Wallet Connect URI handed over by a wallet app, to connect. */
+@Serializable data class SettingsKey(
+    val walletUri: String? = null,
+) : NavKey

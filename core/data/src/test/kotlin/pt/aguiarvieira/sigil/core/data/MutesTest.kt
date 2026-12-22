@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,5 +44,14 @@ class MutesTest {
     @Test
     fun `hides muted threads`() {
         assertTrue(mutes.hides(note(rootId = "f".repeat(64))))
+    }
+
+    @Test
+    fun `private mutes count and are marked`() {
+        val merged = Mutes.from(listOf(listOf("word", "spam")), hidden = listOf(listOf("word", "secret"), listOf("t", "Nsfw")))
+        assertTrue(merged.hides(note(content = "a SECRET thing")))
+        assertTrue(merged.hides(note(content = "look #nsfw")))
+        assertEquals(setOf("word:secret", "t:nsfw"), merged.private)
+        assertFalse("word:spam" in merged.private)
     }
 }

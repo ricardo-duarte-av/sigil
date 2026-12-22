@@ -47,6 +47,8 @@ data class Attachment(
     val uri: Uri,
     val uploaded: Uploaded? = null,
     val failure: String? = null,
+    /** Alt text: what the picture shows, for whoever can't see it. */
+    val alt: String = "",
 ) {
     val uploading: Boolean get() = uploaded == null && failure == null
 }
@@ -111,6 +113,14 @@ class ComposeViewModel
             upload(fresh)
         }
 
+        /** Sets [id]'s alt text. */
+        fun describe(
+            id: Long,
+            alt: String,
+        ) {
+            attachments.update { list -> list.map { if (it.id == id) it.copy(alt = alt.trim()) else it } }
+        }
+
         /** Drops the attachment and its URL from the text. */
         fun remove(id: Long) {
             val attachment = attachments.value.firstOrNull { it.id == id } ?: return
@@ -154,9 +164,8 @@ class ComposeViewModel
             // imeta (NIP-92) for each upload whose URL is still in the text.
             val imeta =
                 attachments.value
-                    .mapNotNull { it.uploaded }
-                    .filter { it.url in content }
-                    .map { it.imeta() }
+                    .filter { it.uploaded?.url?.let(content::contains) == true }
+                    .mapNotNull { it.uploaded?.imeta(it.alt) }
             sending.value = true
             viewModelScope.launch {
                 var outcome: PublishOutcome? = null

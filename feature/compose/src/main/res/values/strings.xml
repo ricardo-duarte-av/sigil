@@ -14,4 +14,11 @@
     <string name="compose_upload_failed">Upload failed. %1$s</string>
     <string name="compose_retry">Retry upload</string>
     <string name="compose_remove">Remove</string>
+    <string name="compose_alt">ALT</string>
+    <string name="compose_alt_add">Add alt text</string>
+    <string name="compose_alt_edit">Edit alt text</string>
+    <string name="compose_alt_title">Describe this picture</string>
+    <string name="compose_alt_hint">Alt text is read aloud to people who can\'t see the picture.</string>
+    <string name="compose_alt_save">Save</string>
+    <string name="compose_alt_cancel">Cancel</string>
 </resources>

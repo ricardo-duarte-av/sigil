@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -12,7 +15,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import pt.aguiarvieira.sigil.background.AskForNotifications
+import pt.aguiarvieira.sigil.core.data.settings.SettingsValues
+import pt.aguiarvieira.sigil.core.data.settings.ThemeMode
 import pt.aguiarvieira.sigil.core.designsystem.theme.SigilTheme
+import pt.aguiarvieira.sigil.core.ui.LocalMediaPolicy
+import pt.aguiarvieira.sigil.core.ui.rememberMediaPolicy
 import pt.aguiarvieira.sigil.feature.onboarding.OnboardingRoute
 import pt.aguiarvieira.sigil.navigation.LaunchTarget
 import pt.aguiarvieira.sigil.navigation.SigilApp
@@ -25,12 +32,25 @@ class MainActivity : ComponentActivity() {
     private val launch = MutableStateFlow<LaunchTarget?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { root.state.value == RootState.Loading }
+        installSplashScreen().setKeepOnScreenCondition {
+            root.state.value == RootState.Loading || root.settings.value == null
+        }
         WindowCompat.enableEdgeToEdge(window)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) launch.value = LaunchTarget.from(intent)
         setContent {
-            SigilTheme {
+            val settings = root.settings.collectAsStateWithLifecycle().value ?: SettingsValues()
+            SigilTheme(
+                darkTheme =
+                    when (settings.theme) {
+                        ThemeMode.System -> isSystemInDarkTheme()
+                        ThemeMode.Light -> false
+                        ThemeMode.Dark -> true
+                    },
+                dynamicColor = settings.dynamicColor,
+                amoled = settings.amoled,
+                reducedMotion = settings.reducedMotion,
+            ) {
                 val state by root.state.collectAsStateWithLifecycle()
                 when (val current = state) {
                     RootState.Loading -> {}
@@ -41,14 +61,19 @@ class MainActivity : ComponentActivity() {
 
                     is RootState.SignedIn -> {
                         SignerBridge(root.signerLauncher(current.account))
+                        // After the bridge's own effect, so a signer app can be asked.
+                        LaunchedEffect(current.account) { root.openPrivateMutes(current.account) }
                         BunkerAuthPages(root.bunkerAuthUrls)
                         AskForNotifications()
                         val target by launch.collectAsStateWithLifecycle()
-                        SigilApp(
-                            account = current.account.key,
-                            launch = target,
-                            onLaunchHandle = { launch.value = null },
-                        )
+                        val media = rememberMediaPolicy(settings.mediaLoading, settings.animateImages)
+                        CompositionLocalProvider(LocalMediaPolicy provides media) {
+                            SigilApp(
+                                account = current.account.key,
+                                launch = target,
+                                onLaunchHandle = { launch.value = null },
+                            )
+                        }
                     }
                 }
             }

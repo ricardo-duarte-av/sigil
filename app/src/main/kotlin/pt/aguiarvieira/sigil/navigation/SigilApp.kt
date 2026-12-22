@@ -27,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,19 +53,27 @@ import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
+import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
+import pt.aguiarvieira.sigil.core.ui.ZapSheet
+import pt.aguiarvieira.sigil.core.ui.ZapTarget
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
+import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
 import pt.aguiarvieira.sigil.feature.messages.InboxRoute
 import pt.aguiarvieira.sigil.feature.messages.NewChatRoute
 import pt.aguiarvieira.sigil.feature.notifications.NotificationsRoute
+import pt.aguiarvieira.sigil.feature.profile.BookmarksRoute
 import pt.aguiarvieira.sigil.feature.profile.EditProfileRoute
+import pt.aguiarvieira.sigil.feature.profile.FollowsRoute
 import pt.aguiarvieira.sigil.feature.profile.KeyRoute
 import pt.aguiarvieira.sigil.feature.profile.MutedRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
+import pt.aguiarvieira.sigil.feature.profile.SettingsRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
 
@@ -102,7 +112,19 @@ fun SigilApp(
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+    val openHashtag: (String) -> Unit = { tag ->
+        val key = HashtagKey(tag)
+        if (backStack.lastOrNull() != key) backStack.add(key)
+    }
+
+    var zapTarget by remember { mutableStateOf<ZapTarget?>(null) }
+    val openZap: (ZapTarget) -> Unit = { zapTarget = it }
+
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar,
+        LocalOpenHashtag provides openHashtag,
+        LocalOpenZap provides openZap,
+    ) {
         Box(modifier) {
             Shell(backStack, current, account, Routes(openNote, openProfile, back, reply, quote, notify))
             SnackbarHost(
@@ -113,6 +135,7 @@ fun SigilApp(
                     .padding(bottom = SNACKBAR_LIFT),
             )
         }
+        zapTarget?.let { target -> ZapSheet(target, onDismiss = { zapTarget = null }) }
     }
 }
 
@@ -158,6 +181,7 @@ private fun Shell(
     val reply = routes.reply
     val quote = routes.quote
     val notify = routes.notify
+    val openFollows: (PublicKey, Boolean) -> Unit = { key, followers -> backStack.add(FollowsKey(key.hex, followers)) }
     NavigationSuiteScaffold(
         modifier = Modifier,
         navigationItems = {
@@ -249,6 +273,16 @@ private fun Shell(
                             onQuote = quote
                         )
                     }
+                    entry<HashtagKey>(metadata = notesList) { key ->
+                        HashtagRoute(
+                            tag = key.tag,
+                            onBack = back,
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote,
+                        )
+                    }
                     entry<MessagesKey>(metadata = chatsList) {
                         ConversationsRoute(
                             onOpenChat = { backStack.add(ChatKey(it)) },
@@ -289,6 +323,9 @@ private fun Shell(
                             onMessage = { backStack.add(ChatKey(it.hex)) },
                             onEditProfile = { backStack.add(EditProfileKey) },
                             onOpenMuteList = { backStack.add(MutedKey) },
+                            onOpenFollows = openFollows,
+                            onOpenBookmarks = { backStack.add(BookmarksKey) },
+                            onOpenSettings = { backStack.add(SettingsKey()) },
                         )
                     }
                     entry<NoteKey>(metadata = detail) { key ->
@@ -315,6 +352,9 @@ private fun Shell(
                                 onMessage = { backStack.add(ChatKey(it.hex)) },
                                 onEditProfile = { backStack.add(EditProfileKey) },
                                 onOpenMuteList = { backStack.add(MutedKey) },
+                                onOpenFollows = openFollows,
+                                onOpenBookmarks = { backStack.add(BookmarksKey) },
+                                onOpenSettings = { backStack.add(SettingsKey()) },
                             )
                         }
                     }
@@ -322,6 +362,26 @@ private fun Shell(
                     entry<KeyBackupKey> { KeyRoute(onBack = back) }
                     entry<EditProfileKey> { EditProfileRoute(onBack = back) }
                     entry<MutedKey> { MutedRoute(onBack = back, onOpenProfile = openProfile) }
+                    entry<FollowsKey>(metadata = notesList) { key ->
+                        PublicKey.parse(key.pubkey)?.let {
+                            FollowsRoute(
+                                key = it,
+                                followers = key.followers,
+                                onBack = back,
+                                onOpenProfile = openProfile
+                            )
+                        }
+                    }
+                    entry<BookmarksKey>(metadata = notesList) {
+                        BookmarksRoute(
+                            onBack = back,
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote,
+                        )
+                    }
+                    entry<SettingsKey> { key -> SettingsRoute(onBack = back, walletUri = key.walletUri) }
                     entry<ComposeKey> { key ->
                         ComposeRoute(
                             replyTo = key.replyTo,
@@ -362,6 +422,10 @@ private fun NavBackStack<NavKey>.open(target: LaunchTarget) {
 
         is LaunchTarget.Profile -> {
             add(UserKey(target.pubkey))
+        }
+
+        is LaunchTarget.WalletConnect -> {
+            add(SettingsKey(walletUri = target.uri))
         }
     }
 }

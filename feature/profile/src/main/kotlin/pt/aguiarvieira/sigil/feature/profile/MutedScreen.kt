@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -15,11 +16,13 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -112,22 +115,9 @@ fun MutedRoute(
             }
             if (state.words.isNotEmpty()) {
                 item(key = "words-title") { Section(stringResource(R.string.muted_words)) }
-                item(key = "words") {
-                    FlowRow(
-                        Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        state.words.forEach { word ->
-                            InputChip(
-                                selected = false,
-                                onClick = { viewModel.unmuteWord(word) },
-                                enabled = enabled,
-                                label = { Text(word) },
-                                trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.unmute)) },
-                            )
-                        }
-                    }
-                }
+                item(
+                    key = "words"
+                ) { MutedWords(state.words, state.private, enabled, onUnmute = viewModel::unmuteWord) }
             }
             if (state.people.isNotEmpty()) {
                 item(key = "people-title") { Section(stringResource(R.string.muted_people)) }
@@ -135,6 +125,12 @@ fun MutedRoute(
                     ListItem(
                         onClick = { onOpenProfile(person.key) },
                         supportingContent = person.profile?.nip05?.let { { Text(it) } },
+                        overlineContent =
+                            if ("p:${person.key.hex}" in state.private) {
+                                { Text(stringResource(R.string.muted_private)) }
+                            } else {
+                                null
+                            },
                         leadingContent = {
                             SigilAvatar(person.key, name = person.profile?.name, picture = person.profile?.picture)
                         },
@@ -171,6 +167,40 @@ fun MutedRoute(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Muted words and `#hashtags` as chips; a lock marks the private ones. */
+@Composable
+private fun MutedWords(
+    words: List<String>,
+    private: Set<String>,
+    enabled: Boolean,
+    onUnmute: (String) -> Unit,
+) {
+    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        words.forEach { word ->
+            val hidden = (if (word.startsWith("#")) "t:" + word.drop(1) else "word:$word") in private
+            InputChip(
+                selected = false,
+                onClick = { onUnmute(word) },
+                enabled = enabled,
+                label = { Text(word) },
+                leadingIcon =
+                    if (hidden) {
+                        {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                stringResource(R.string.muted_private),
+                                Modifier.size(InputChipDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.unmute)) },
+            )
         }
     }
 }

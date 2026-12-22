@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
+import pt.aguiarvieira.sigil.core.database.DeletionEntity
 import pt.aguiarvieira.sigil.core.database.GiftWrapEntity
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
@@ -35,7 +37,9 @@ class EventIngestor
 
                 KIND_NOTE -> {
                     // Bots posting JSON or encrypted blobs as notes: nobody reads them, so they aren't kept.
-                    if (!MachinePayload.matches(event.content)) dao.insertNotes(listOf(note(event, repostedId = null)))
+                    if (!MachinePayload.matches(event.content) && !dao.isDeleted(event.id)) {
+                        dao.insertNotes(listOf(note(event, repostedId = null)))
+                    }
                 }
 
                 KIND_FOLLOWS -> {
@@ -56,8 +60,8 @@ class EventIngestor
                     ingestReaction(event)
                 }
 
-                KIND_MUTE_LIST -> {
-                    dao.upsertMuteListIfNewer(event.pubKey, event.createdAt, tagsToJson(event.tags), event.content)
+                KIND_MUTE_LIST, KIND_INTERESTS, KIND_BOOKMARKS -> {
+                    ingestList(event)
                 }
 
                 KIND_REPOST, KIND_GENERIC_REPOST -> {
@@ -68,6 +72,15 @@ class EventIngestor
                     ingestRelayList(event)
                 }
 
+                else -> {
+                    ingestOther(event)
+                }
+            }
+        }
+
+        /** Messaging, zaps and deletions. */
+        private suspend fun ingestOther(event: Event) {
+            when (event.kind) {
                 Nip17.KIND_DM_RELAYS -> {
                     val relays = Nip10.tagValues(event.tags, "relay").mapNotNull(RelayUrl::parse).distinct()
                     dao.upsertDmRelaysIfNewer(event.pubKey, event.createdAt, relays.joinToString("\n") { it.value })
@@ -78,6 +91,27 @@ class EventIngestor
                     dao.insertGiftWrap(
                         GiftWrapEntity(event.id, event.toJson(), event.createdAt, GiftWrapEntity.PENDING)
                     )
+                }
+
+                ZapReceipts.KIND -> {
+                    ZapReceipts
+                        .parse(
+                            event.id,
+                            event.createdAt,
+                            event.tags.map { it.toList() }
+                        )?.let { dao.insertZap(it) }
+                }
+
+                KIND_DELETION -> {
+                    // NIP-09: an author retracts their own events; a deletion can't touch anyone else's.
+                    val ids = Nip10.tagValues(event.tags, "e").filter(::isHexKey).distinct()
+                    if (ids.isNotEmpty()) {
+                        dao.deleteEvents(
+                            ids.map { DeletionEntity(it, event.pubKey) },
+                            ids,
+                            event.pubKey
+                        )
+                    }
                 }
 
                 else -> {}
@@ -103,6 +137,16 @@ class EventIngestor
                 lud16 = field("lud16"),
                 website = field("website"),
             )
+        }
+
+        /** NIP-51 lists kept whole (tags and content), so an edit can keep what other clients put there. */
+        private suspend fun ingestList(event: Event) {
+            val tags = tagsToJson(event.tags)
+            when (event.kind) {
+                KIND_MUTE_LIST -> dao.upsertMuteListIfNewer(event.pubKey, event.createdAt, tags, event.content)
+                KIND_INTERESTS -> dao.upsertInterestListIfNewer(event.pubKey, event.createdAt, tags, event.content)
+                else -> dao.upsertBookmarkListIfNewer(event.pubKey, event.createdAt, tags, event.content)
+            }
         }
 
         private suspend fun ingestRepost(event: Event) {
@@ -179,6 +223,9 @@ class EventIngestor
             const val KIND_GENERIC_REPOST = 16
             const val KIND_RELAY_LIST = 10002
             const val KIND_MUTE_LIST = 10000
+            const val KIND_INTERESTS = 10015
+            const val KIND_BOOKMARKS = 10003
+            const val KIND_DELETION = 5
 
             private val HEX_KEY = Regex("^[0-9a-f]{64}$")
 

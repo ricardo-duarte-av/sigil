@@ -27,6 +27,7 @@ class NostrRepository
     constructor(
         private val dao: NostrDao,
         accounts: AccountStore,
+        privateMutes: PrivateMutes,
     ) {
         // ---- Reads ----
 
@@ -39,8 +40,23 @@ class NostrRepository
                     if (me == null) {
                         flowOf(Mutes())
                     } else {
-                        dao.muteList(me).map { list ->
-                            list?.let { Mutes.from(EventIngestor.tagsFromJson(it.tags)) } ?: Mutes()
+                        combine(dao.muteList(me), privateMutes.tags(me)) { list, hidden ->
+                            Mutes.from(list?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty(), hidden)
+                        }
+                    }
+                }.distinctUntilChanged()
+
+        /** The hashtags the signed-in account follows (NIP-51 kind 10015), in list order. */
+        val followedHashtags: Flow<List<String>> =
+            accounts.account
+                .map { it?.key?.hex }
+                .distinctUntilChanged()
+                .flatMapLatest { me ->
+                    if (me == null) {
+                        flowOf(emptyList())
+                    } else {
+                        dao.interestList(me).map { list ->
+                            list?.let { Interests.hashtags(EventIngestor.tagsFromJson(it.tags)) }.orEmpty()
                         }
                     }
                 }.distinctUntilChanged()
@@ -71,6 +87,23 @@ class NostrRepository
         fun globalFeed(limit: Int): Flow<List<Note>> =
             dao.everything(limit).map { rows -> rows.mapNotNull { it.toNote() } }.unmuted()
 
+        /** Top-level notes tagged `#`[tag], newest first, mutes applied. */
+        fun hashtagFeed(
+            tag: String,
+            limit: Int,
+        ): Flow<List<Note>> {
+            val escaped =
+                Interests
+                    .normalize(tag)
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_")
+            return dao
+                .withHashtag("%[\"t\",\"$escaped\"%", limit)
+                .map { rows -> rows.mapNotNull { it.toNote() } }
+                .unmuted()
+        }
+
         fun notesBy(
             author: PublicKey,
             limit: Int,
@@ -100,10 +133,34 @@ class NostrRepository
         /** One note, or null until it has arrived. */
         fun note(id: String): Flow<Note?> = dao.note(id).map { it?.toNote() }
 
-        /** Ids of the notes [account] has liked, and of those it has reposted. */
+        /** Ids of the notes [account] has liked, reposted and zapped, and every note's zapped sats. */
         fun interactions(account: PublicKey): Flow<Interactions> =
-            combine(dao.reactedBy(account.hex), dao.repostedBy(account.hex)) { liked, reposted ->
-                Interactions(liked.toSet(), reposted.toSet())
+            combine(
+                dao.reactedBy(account.hex),
+                dao.repostedBy(account.hex),
+                dao.zappedBy(account.hex),
+                dao.zapTotals(),
+                bookmarks(account),
+            ) { liked, reposted, zapped, totals, bookmarks ->
+                Interactions(
+                    liked = liked.toSet(),
+                    reposted = reposted.toSet(),
+                    zapped = zapped.toSet(),
+                    zapSats = totals.associate { it.noteId to it.msats / MSATS_PER_SAT },
+                    bookmarked = bookmarks.toSet(),
+                )
+            }
+
+        /** The note ids in [account]'s bookmark list, newest bookmark first. */
+        fun bookmarks(account: PublicKey): Flow<List<String>> =
+            dao.bookmarkList(account.hex).map { list ->
+                list
+                    ?.let { EventIngestor.tagsFromJson(it.tags) }
+                    .orEmpty()
+                    .filter { it.size > 1 && it[0] == "e" && EventIngestor.isHexKey(it[1]) }
+                    .map { it[1] }
+                    .distinct()
+                    .reversed()
             }
 
         fun profile(key: PublicKey): Flow<Profile?> = dao.profile(key.hex).map { it?.toProfile() }
@@ -135,9 +192,11 @@ class NostrRepository
             dao.relayList(key.hex).map { list ->
                 list?.let { relayEntries(it.read.toRelays(), it.write.toRelays()) }
             }
-
-        private fun String.toRelays(): List<RelayUrl> = lineSequence().mapNotNull(RelayUrl::parse).toList()
     }
+
+private const val MSATS_PER_SAT = 1000L
+
+private fun String.toRelays(): List<RelayUrl> = lineSequence().mapNotNull(RelayUrl::parse).toList()
 
 /** Merges read and write lists into entries, keeping first-seen order. */
 internal fun relayEntries(

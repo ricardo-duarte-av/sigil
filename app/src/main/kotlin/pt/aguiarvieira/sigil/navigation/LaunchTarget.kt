@@ -16,6 +16,11 @@ sealed interface LaunchTarget {
 
     data object Notifications : LaunchTarget
 
+    /** A NIP-47 `nostr+walletconnect://` URI to connect, from a wallet app. */
+    data class WalletConnect(
+        val uri: String,
+    ) : LaunchTarget
+
     data class Note(
         val id: String,
         val author: String?,
@@ -41,6 +46,7 @@ sealed interface LaunchTarget {
                     Notifications -> "notifications" to null
                     is Note -> "note" to target.id
                     is Profile -> "profile" to target.pubkey
+                    is WalletConnect -> "wallet" to target.uri
                 }
             return Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -57,12 +63,16 @@ sealed interface LaunchTarget {
                 "notifications" -> Notifications
                 "note" -> arg?.let { Note(it, null) }
                 "profile" -> arg?.let(::Profile)
+                "wallet" -> arg?.let(::WalletConnect)
                 else -> intent.dataString?.let(::fromUri)
             }
         }
 
-        /** `nostr:npub…`, `nostr:nprofile…`, `nostr:note…`, `nostr:nevent…`. */
+        /** `nostr:npub…`, `nostr:nprofile…`, `nostr:note…`, `nostr:nevent…`, or a wallet to connect. */
         private fun fromUri(uri: String): LaunchTarget? =
+            if (uri.startsWith("nostr+walletconnect:")) WalletConnect(uri) else fromNostrUri(uri)
+
+        private fun fromNostrUri(uri: String): LaunchTarget? =
             when (val part = NostrContent.parse(uri.trim()).singleOrNull()) {
                 is ContentPart.Mention -> Profile(part.key.hex)
                 is ContentPart.Quote -> Note(part.noteId, part.author?.hex)

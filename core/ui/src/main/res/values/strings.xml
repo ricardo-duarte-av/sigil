@@ -29,4 +29,25 @@
     <string name="action_mute_thread">Mute this thread</string>
     <string name="action_copy_link">Copy link</string>
     <string name="action_copy_text">Copy text</string>
+    <string name="action_zap">Zap</string>
+    <string name="zap_title">Zap</string>
+    <string name="zap_no_address">This profile has no lightning address, so it can\'t receive zaps.</string>
+    <string name="zap_via_wallet">To %1$s, paid by your connected wallet.</string>
+    <string name="zap_via_app">To %1$s. No wallet is connected, so the invoice opens in your lightning wallet app.</string>
+    <string name="zap_sats">%1$d sats</string>
+    <string name="zap_custom">Other amount (sats)</string>
+    <string name="zap_comment">Comment (optional)</string>
+    <string name="zap_send">Zap %1$d sats</string>
+    <string name="zap_paid">Zapped %1$d sats ⚡</string>
+    <string name="zap_invoice_copied">No lightning wallet app found: the invoice was copied.</string>
+    <string name="zap_failed">Couldn\'t zap: the signer or the wallet didn\'t answer.</string>
+    <string name="action_bookmark">Bookmark</string>
+    <string name="action_unbookmark">Remove bookmark</string>
+    <string name="action_delete">Delete</string>
+    <string name="delete_title">Delete this note?</string>
+    <string name="delete_text">Relays are asked to delete it, and it disappears here. Relays that ignore deletions, and people who already saw it, may still have a copy.</string>
+    <string name="cancel">Cancel</string>
+    <string name="message_deleted">Deletion sent</string>
+    <string name="media_load">Load image</string>
+    <string name="link_open">Opens in the browser</string>
 </resources>

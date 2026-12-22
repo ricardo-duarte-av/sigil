@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
 private const val NOTE_ROW =
@@ -118,6 +119,46 @@ interface NostrDao {
     @Query("SELECT * FROM mute_lists WHERE pubkey = :pubkey")
     suspend fun muteListNow(pubkey: String): MuteListEntity?
 
+    @Query(
+        """
+        INSERT INTO interest_lists (pubkey, createdAt, tags, content) VALUES (:pubkey, :createdAt, :tags, :content)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, tags = excluded.tags, content = excluded.content
+        WHERE excluded.createdAt > interest_lists.createdAt
+        """,
+    )
+    suspend fun upsertInterestListIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        tags: String,
+        content: String,
+    )
+
+    @Query("SELECT * FROM interest_lists WHERE pubkey = :pubkey")
+    fun interestList(pubkey: String): Flow<InterestListEntity?>
+
+    @Query("SELECT * FROM interest_lists WHERE pubkey = :pubkey")
+    suspend fun interestListNow(pubkey: String): InterestListEntity?
+
+    @Query(
+        """
+        INSERT INTO bookmark_lists (pubkey, createdAt, tags, content) VALUES (:pubkey, :createdAt, :tags, :content)
+        ON CONFLICT(pubkey) DO UPDATE SET createdAt = excluded.createdAt, tags = excluded.tags, content = excluded.content
+        WHERE excluded.createdAt > bookmark_lists.createdAt
+        """,
+    )
+    suspend fun upsertBookmarkListIfNewer(
+        pubkey: String,
+        createdAt: Long,
+        tags: String,
+        content: String,
+    )
+
+    @Query("SELECT * FROM bookmark_lists WHERE pubkey = :pubkey")
+    fun bookmarkList(pubkey: String): Flow<BookmarkListEntity?>
+
+    @Query("SELECT * FROM bookmark_lists WHERE pubkey = :pubkey")
+    suspend fun bookmarkListNow(pubkey: String): BookmarkListEntity?
+
     @Query("SELECT * FROM follow_lists WHERE pubkey = :pubkey")
     fun followList(pubkey: String): Flow<FollowListEntity?>
 
@@ -140,6 +181,19 @@ interface NostrDao {
     /** Every top-level note and repost the cache holds, newest first. */
     @Query("$NOTE_ROW WHERE n.replyToId IS NULL ORDER BY n.createdAt DESC LIMIT :limit")
     fun everything(limit: Int): Flow<List<NoteRow>>
+
+    /**
+     * Top-level notes carrying a hashtag, newest first. [tTag] is the `["t","<tag>"` fragment of the
+     * stored tag JSON, `%`-wrapped and LIKE-escaped with `\`; LIKE ignores ASCII case, as tags vary.
+     */
+    @Query(
+        "$NOTE_ROW WHERE n.kind = 1 AND n.replyToId IS NULL AND n.tags LIKE :tTag ESCAPE '\\' " +
+            "ORDER BY n.createdAt DESC LIMIT :limit",
+    )
+    fun withHashtag(
+        tTag: String,
+        limit: Int,
+    ): Flow<List<NoteRow>>
 
     /** Everything [pubkey] posted, replies included, newest first. */
     @Query("$NOTE_ROW WHERE n.pubkey = :pubkey ORDER BY n.createdAt DESC LIMIT :limit")
@@ -179,6 +233,47 @@ interface NostrDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReaction(reaction: ReactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertZap(zap: ZapEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM deletions WHERE id = :id)")
+    suspend fun isDeleted(id: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDeletions(deletions: List<DeletionEntity>)
+
+    @Query("DELETE FROM notes WHERE id IN (:ids) AND pubkey = :pubkey")
+    suspend fun deleteNotes(
+        ids: List<String>,
+        pubkey: String,
+    )
+
+    @Query("DELETE FROM reactions WHERE id IN (:ids) AND pubkey = :pubkey")
+    suspend fun deleteReactions(
+        ids: List<String>,
+        pubkey: String,
+    )
+
+    /** Remembers the deletions and drops what they retract, only where [pubkey] wrote it. */
+    @Transaction
+    suspend fun deleteEvents(
+        deletions: List<DeletionEntity>,
+        ids: List<String>,
+        pubkey: String,
+    ) {
+        insertDeletions(deletions)
+        deleteNotes(ids, pubkey)
+        deleteReactions(ids, pubkey)
+    }
+
+    /** Sats per zapped note, over every receipt the cache holds. */
+    @Query("SELECT noteId, SUM(msats) AS msats FROM zaps WHERE noteId IS NOT NULL GROUP BY noteId")
+    fun zapTotals(): Flow<List<ZapTotal>>
+
+    /** Notes [sender] has zapped (as far as the receipts seen say). */
+    @Query("SELECT DISTINCT noteId FROM zaps WHERE sender = :sender AND noteId IS NOT NULL")
+    fun zappedBy(sender: String): Flow<List<String>>
 
     /** Notes [pubkey] has reacted to. */
     @Query("SELECT DISTINCT noteId FROM reactions WHERE pubkey = :pubkey")
@@ -313,12 +408,15 @@ interface NostrDao {
             t.content AS noteContent
         FROM (
             SELECT id, kind, pubkey AS actor, createdAt,
-                CASE WHEN kind = 1 THEN id ELSE repostedId END AS noteId, content
+                CASE WHEN kind = 1 THEN id ELSE repostedId END AS noteId, content, 0 AS msats
             FROM notes
             WHERE kind IN (1, 6, 16) AND pubkey != :me AND tags LIKE :pTag
             UNION ALL
-            SELECT id, 7 AS kind, pubkey AS actor, createdAt, noteId, content
+            SELECT id, 7 AS kind, pubkey AS actor, createdAt, noteId, content, 0 AS msats
             FROM reactions WHERE noteAuthor = :me AND pubkey != :me
+            UNION ALL
+            SELECT id, 9735 AS kind, COALESCE(sender, '') AS actor, createdAt, noteId, comment AS content, msats
+            FROM zaps WHERE recipient = :me AND (sender IS NULL OR sender != :me)
         ) x
         LEFT JOIN profiles p ON p.pubkey = x.actor
         LEFT JOIN notes t ON t.id = x.noteId
@@ -338,6 +436,8 @@ interface NostrDao {
             SELECT id FROM notes WHERE kind IN (1, 6, 16) AND pubkey != :me AND tags LIKE :pTag AND createdAt > :since
             UNION ALL
             SELECT id FROM reactions WHERE noteAuthor = :me AND pubkey != :me AND createdAt > :since
+            UNION ALL
+            SELECT id FROM zaps WHERE recipient = :me AND (sender IS NULL OR sender != :me) AND createdAt > :since
         )
         """,
     )

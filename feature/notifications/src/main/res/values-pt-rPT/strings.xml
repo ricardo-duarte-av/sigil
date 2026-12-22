@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notifications_title">Notificações</string>
+    <string name="notifications_empty">Ainda nada. As respostas, menções, gostos, partilhas e zaps das suas notas aparecem aqui.</string>
+    <string name="notifications_replied">%1$s respondeu-lhe ou mencionou-o</string>
+    <string name="notifications_reacted">%1$s gostou da sua nota</string>
+    <plurals name="notifications_reacted_many">
+        <item quantity="one">%1$s e mais %2$d pessoa gostaram da sua nota</item>
+        <item quantity="many">%1$s e mais %2$d pessoas gostaram da sua nota</item>
+        <item quantity="other">%1$s e mais %2$d pessoas gostaram da sua nota</item>
+    </plurals>
+    <string name="notifications_reposted">%1$s partilhou a sua nota</string>
+    <plurals name="notifications_reposted_many">
+        <item quantity="one">%1$s e mais %2$d pessoa partilharam a sua nota</item>
+        <item quantity="many">%1$s e mais %2$d pessoas partilharam a sua nota</item>
+        <item quantity="other">%1$s e mais %2$d pessoas partilharam a sua nota</item>
+    </plurals>
+    <string name="background_never">As verificações em segundo plano ainda não correram</string>
+    <string name="background_checked">Última verificação em segundo plano: %1$s</string>
+    <string name="background_notifications_off">as notificações do Sigil estão desligadas</string>
+    <string name="background_first_run">primeira verificação, nada anterior é anunciado</string>
+    <string name="background_not_scheduled">As verificações em segundo plano não estão agendadas</string>
+    <string name="background_next">Próxima verificação em segundo plano por volta das %1$s</string>
+    <string name="background_errors">alguns passos falharam (ver ⏱)</string>
+    <string name="background_menu">Verificações em segundo plano</string>
+    <string name="background_state">Agendamento: %1$s, próxima ≈ %2$s, tentativas %3$d</string>
+    <string name="background_last">Última: %1$s, %2$d mensagem(ns), %3$d atividade(s), silêncio: %4$s</string>
+    <string name="background_test">Fazer uma verificação dentro de 1 minuto</string>
+    <string name="background_test_started">Saia agora do Sigil: corre uma verificação em segundo plano dentro de cerca de um minuto</string>
+    <plurals name="notifications_zapped">
+        <item quantity="one">%1$s enviou-lhe um zap de %2$d sat</item>
+        <item quantity="many">%1$s enviou-lhe um zap de %2$d sats</item>
+        <item quantity="other">%1$s enviou-lhe um zap de %2$d sats</item>
+    </plurals>
+    <plurals name="notifications_zapped_many">
+        <item quantity="one">%1$s e mais %2$d enviaram-lhe zaps de %3$d sat</item>
+        <item quantity="many">%1$s e mais %2$d enviaram-lhe zaps de %3$d sats</item>
+        <item quantity="other">%1$s e mais %2$d enviaram-lhe zaps de %3$d sats</item>
+    </plurals>
+</resources>

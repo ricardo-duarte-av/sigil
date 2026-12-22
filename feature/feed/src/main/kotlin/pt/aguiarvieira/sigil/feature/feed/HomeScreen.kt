@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Search
@@ -21,6 +23,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarDefaults.floatingToolbarVerticalNestedScroll
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -100,7 +104,7 @@ fun HomeRoute(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.feed_title)) },
-                subtitle = { Text(stringResource(state.feed.label())) },
+                subtitle = { Text(state.feed.label()) },
                 scrollBehavior = topBarScroll,
             )
         },
@@ -138,6 +142,9 @@ fun HomeRoute(
             ) {
                 item(key = "switcher") {
                     FeedSwitcher(state.feed, viewModel::select, Modifier.padding(vertical = 4.dp))
+                }
+                if (state.hashtags.isNotEmpty()) {
+                    item(key = "hashtags") { HashtagChips(state.hashtags, state.feed, viewModel::select) }
                 }
                 if (state.notes.isEmpty()) {
                     item(key = "empty") { EmptyFeed(state, onShowGlobal = { viewModel.select(Feed.Global) }) }
@@ -181,11 +188,15 @@ fun HomeRoute(
     }
 }
 
-private fun Feed.label() =
+@Composable
+private fun Feed.label(): String =
     when (this) {
-        Feed.Following -> R.string.feed_following
-        Feed.Global -> R.string.feed_global
+        Feed.Following -> stringResource(R.string.feed_following)
+        Feed.Global -> stringResource(R.string.feed_global)
+        is Feed.Hashtag -> "#$tag"
     }
+
+private val SWITCHER = listOf(Feed.Following, Feed.Global)
 
 /** Following / Global as a connected button group: the checked one takes the round shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -199,7 +210,7 @@ private fun FeedSwitcher(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
-        Feed.entries.forEachIndexed { index, option ->
+        SWITCHER.forEachIndexed { index, option ->
             ToggleButton(
                 checked = option == selected,
                 onCheckedChange = { onSelect(option) },
@@ -207,12 +218,40 @@ private fun FeedSwitcher(
                 shapes =
                     when (index) {
                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        Feed.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        SWITCHER.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
             ) {
-                Text(stringResource(option.label()))
+                Text(option.label())
             }
+        }
+    }
+}
+
+/** One chip per followed hashtag, below the switcher; the selected one is the feed shown. */
+@Composable
+private fun HashtagChips(
+    hashtags: List<String>,
+    selected: Feed,
+    onSelect: (Feed) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(hashtags, key = { it }) { tag ->
+            val feed = Feed.Hashtag(tag)
+            val checked = selected == feed
+            FilterChip(
+                selected = checked,
+                onClick = { onSelect(feed) },
+                label = { Text("#$tag") },
+                leadingIcon =
+                    if (checked) {
+                        { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    },
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            )
         }
     }
 }
@@ -248,9 +287,13 @@ private fun EmptyFeed(
             SigilLoadingIndicator(Modifier.size(64.dp))
         } else {
             val message =
-                if (state.feed == Feed.Following) R.string.feed_empty_following else R.string.feed_empty_global
+                when (val feed = state.feed) {
+                    Feed.Following -> stringResource(R.string.feed_empty_following)
+                    Feed.Global -> stringResource(R.string.feed_empty_global)
+                    is Feed.Hashtag -> stringResource(R.string.hashtag_empty, feed.tag)
+                }
             Text(
-                stringResource(message),
+                message,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

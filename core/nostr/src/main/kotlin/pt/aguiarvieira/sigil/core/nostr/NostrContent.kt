@@ -32,6 +32,12 @@ sealed interface ContentPart {
         val raw: String,
     ) : ContentPart
 
+    /** A `#hashtag`; [tag] is lowercased, as `t` tags are. */
+    data class Hashtag(
+        val tag: String,
+        val raw: String,
+    ) : ContentPart
+
     /** NIP-21/27 `nostr:note…` / `nostr:nevent…`: a quoted note. */
     data class Quote(
         val noteId: String,
@@ -40,11 +46,13 @@ sealed interface ContentPart {
     ) : ContentPart
 }
 
-/** Splits note content into text, links, images, mentions and quotes (NIP-21, NIP-27). */
+/** Splits note content into text, links, images, hashtags, mentions and quotes (NIP-21, NIP-27). */
 object NostrContent {
     private val TOKEN =
         Regex(
-            """(nostr:(?:npub1|nprofile1|note1|nevent1)[02-9ac-hj-np-z]+)|(https?://[^\s<>"]+[^\s<>".,;:!?)\]'])""",
+            """(nostr:(?:npub1|nprofile1|note1|nevent1)[02-9ac-hj-np-z]+)|(https?://[^\s<>"]+[^\s<>".,;:!?)\]'])""" +
+                // The same hashtags NoteTags tags: not inside a word, a URL fragment or an HTML entity.
+                """|((?<![\p{L}\p{N}_&/#])#[\p{L}\p{N}_]{1,64})""",
             RegexOption.IGNORE_CASE,
         )
     private val IMAGE = Regex("""\.(?:jpe?g|png|gif|webp|avif|heic)(?:\?.*)?$""", RegexOption.IGNORE_CASE)
@@ -73,6 +81,7 @@ object NostrContent {
         raw: String,
         media: Map<String, MediaMeta>,
     ): ContentPart {
+        if (raw.startsWith("#")) return hashtag(raw)
         if (!raw.startsWith("nostr:", ignoreCase = true)) return web(raw, media[raw])
         val entity = runCatching { Nip19Parser.uriToRoute(raw)?.entity }.getOrNull()
         return when (entity) {
@@ -83,6 +92,18 @@ object NostrContent {
             else -> null
         } ?: ContentPart.Text(raw)
     }
+
+    /** A tag of digits only (`#1`) is a number, not a hashtag. */
+    private fun hashtag(raw: String): ContentPart =
+        if (raw
+                .drop(
+                    1
+                ).any(Char::isLetter)
+        ) {
+            ContentPart.Hashtag(raw.drop(1).lowercase(), raw)
+        } else {
+            ContentPart.Text(raw)
+        }
 
     private fun web(
         url: String,

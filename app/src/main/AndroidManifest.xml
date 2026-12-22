@@ -3,7 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Media loading "on Wi‑Fi": whether the network is metered. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Live notifications (opt-in): a foreground service holding the inbox relays open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
 
     <application
         android:name=".SigilApplication"
@@ -11,6 +16,7 @@
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Sigil.Starting">
@@ -31,7 +37,19 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="nostr" />
             </intent-filter>
+            <!-- NIP-47: a wallet app hands over a Nostr Wallet Connect URI. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="nostr+walletconnect" />
+            </intent-filter>
         </activity>
+
+        <service
+            android:name=".background.LiveNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
 
         <!-- WorkManager is configured by SigilApplication (Hilt workers), not by its startup initializer. -->
         <provider

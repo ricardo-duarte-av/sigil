@@ -38,6 +38,12 @@ data class RelayEntry(
 data class Interactions(
     val liked: Set<String> = emptySet(),
     val reposted: Set<String> = emptySet(),
+    /** Notes the account has zapped (receipts seen). */
+    val zapped: Set<String> = emptySet(),
+    /** Sats zapped to each note, over the receipts the cache holds. */
+    val zapSats: Map<String, Long> = emptyMap(),
+    /** Notes in the account's bookmark list. */
+    val bookmarked: Set<String> = emptySet(),
 )
 
 data class Profile(

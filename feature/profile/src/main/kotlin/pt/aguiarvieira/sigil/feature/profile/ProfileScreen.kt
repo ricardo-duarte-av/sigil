@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,22 +27,32 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GppBad
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
@@ -49,8 +60,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,7 +73,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -67,13 +84,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
+import pt.aguiarvieira.sigil.core.data.identity.Nip05
+import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
+import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.NoteContent
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
+import pt.aguiarvieira.sigil.core.ui.ZapTarget
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /**
@@ -93,6 +115,9 @@ fun ProfileRoute(
     onMessage: (PublicKey) -> Unit,
     onEditProfile: () -> Unit,
     onOpenMuteList: () -> Unit,
+    onOpenFollows: (PublicKey, Boolean) -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel =
         hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(key = key.hex) { it.create(key.hex) },
@@ -107,6 +132,8 @@ fun ProfileRoute(
             WriteMessage.Failed to stringResource(R.string.follow_failed),
             WriteMessage.Reposted to "",
             WriteMessage.Muted to stringResource(R.string.muted_done),
+            WriteMessage.Followed to "",
+            WriteMessage.Deleted to "",
         )
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) } }
     Scaffold(
@@ -122,39 +149,17 @@ fun ProfileRoute(
                     }
                 },
                 actions = {
-                    if (!state.isOwn) {
-                        FilledTonalIconButton(onClick = { onMessage(state.key) }) {
-                            Icon(Icons.Outlined.Mail, stringResource(R.string.message_button))
-                        }
-                        FilledTonalIconToggleButton(
-                            checked = state.muted,
-                            onCheckedChange = { viewModel.toggleMute() }
-                        ) {
-                            Icon(
-                                if (state.muted) {
-                                    Icons.AutoMirrored.Filled.VolumeOff
-                                } else {
-                                    Icons.AutoMirrored.Outlined.VolumeOff
-                                },
-                                stringResource(if (state.muted) R.string.unmute else R.string.mute),
-                            )
-                        }
-                    }
                     if (state.isOwn) {
-                        FilledTonalIconButton(onClick = onOpenMuteList) {
-                            Icon(Icons.AutoMirrored.Outlined.VolumeOff, stringResource(R.string.muted_title))
-                        }
-                    }
-                    if (state.localKey) {
-                        FilledTonalIconButton(onClick = onOpenKey) {
-                            Icon(Icons.Outlined.Key, stringResource(R.string.key_button))
-                        }
-                    }
-                    if (state.isOwn) {
-                        // Signing out deletes a built-in key, so for one it goes through the key screen's warnings.
-                        FilledTonalIconButton(onClick = if (state.localKey) onOpenKey else viewModel::signOut) {
-                            Icon(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.sign_out))
-                        }
+                        OwnActions(
+                            localKey = state.localKey,
+                            onOpenBookmarks = onOpenBookmarks,
+                            onOpenSettings = onOpenSettings,
+                            onOpenMuteList = onOpenMuteList,
+                            onOpenKey = onOpenKey,
+                            onSignOut = viewModel::signOut,
+                        )
+                    } else {
+                        OtherActions(state, onMessage = onMessage, onToggleMute = viewModel::toggleMute)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -166,7 +171,12 @@ fun ProfileRoute(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "header") { Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow, onEditProfile) }
+            item(key = "header") {
+                Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow, onEditProfile, onOpenFollows)
+            }
+            if (state.hashtags.isNotEmpty()) {
+                item(key = "hashtags") { FollowedHashtags(state.hashtags) }
+            }
             items(state.notes, key = { it.id }) { note ->
                 NoteCard(
                     note = note,
@@ -195,6 +205,156 @@ fun ProfileRoute(
     }
 }
 
+/** Zap, message and mute someone else. */
+@Composable
+private fun OtherActions(
+    state: ProfileState,
+    onMessage: (PublicKey) -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!state.profile?.lud16.isNullOrBlank()) {
+            val openZap = LocalOpenZap.current
+            FilledTonalIconButton(onClick = { openZap(ZapTarget(state.key)) }) {
+                Icon(Icons.Outlined.Bolt, stringResource(R.string.zap_button))
+            }
+        }
+        FilledTonalIconButton(onClick = { onMessage(state.key) }) {
+            Icon(Icons.Outlined.Mail, stringResource(R.string.message_button))
+        }
+        FilledTonalIconToggleButton(checked = state.muted, onCheckedChange = { onToggleMute() }) {
+            Icon(
+                if (state.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Outlined.VolumeOff,
+                stringResource(if (state.muted) R.string.unmute else R.string.mute),
+            )
+        }
+    }
+}
+
+/** Bookmarks and settings at hand; the mute list, the key and signing out in a menu. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OwnActions(
+    localKey: Boolean,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenMuteList: () -> Unit,
+    onOpenKey: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    var menu by rememberSaveable { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledTonalIconButton(onClick = onOpenBookmarks) {
+            Icon(Icons.Outlined.BookmarkBorder, stringResource(R.string.bookmarks_title))
+        }
+        FilledTonalIconButton(onClick = onOpenSettings) {
+            Icon(Icons.Outlined.Settings, stringResource(R.string.settings))
+        }
+        Box {
+            FilledTonalIconButton(onClick = { menu = true }) {
+                Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.muted_title)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeOff, null) },
+                    shape = MenuDefaults.leadingItemShape,
+                    onClick = {
+                        menu = false
+                        onOpenMuteList()
+                    },
+                )
+                if (localKey) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.key_button)) },
+                        leadingIcon = { Icon(Icons.Outlined.Key, null) },
+                        shape = MenuDefaults.middleItemShape,
+                        onClick = {
+                            menu = false
+                            onOpenKey()
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sign_out)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, null) },
+                    shape = MenuDefaults.trailingItemShape,
+                    onClick = {
+                        menu = false
+                        // Signing out deletes a built-in key, so for one it goes through the key screen's warnings.
+                        if (localKey) onOpenKey() else onSignOut()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The profile's NIP-05 address. Only an address its domain confirms gets the verified mark; one
+ * the domain gives to another key is flagged, since anyone can type any address into a profile.
+ */
+@Composable
+private fun Nip05Chip(
+    address: String,
+    status: Nip05Status?,
+    modifier: Modifier = Modifier,
+) {
+    val (icon, tint, description) =
+        when (status) {
+            Nip05Status.Verified -> {
+                Triple(Icons.Filled.Verified, MaterialTheme.colorScheme.primary, R.string.nip05_verified)
+            }
+
+            Nip05Status.Mismatch -> {
+                Triple(Icons.Outlined.GppBad, MaterialTheme.colorScheme.error, R.string.nip05_mismatch)
+            }
+
+            else -> {
+                Triple(
+                    Icons.Outlined.AlternateEmail,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    R.string.nip05_unchecked
+                )
+            }
+        }
+    val text = stringResource(description)
+    AssistChip(
+        onClick = {},
+        label = {
+            Text(
+                Nip05.display(address),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (status == Nip05Status.Mismatch) TextDecoration.LineThrough else null,
+            )
+        },
+        leadingIcon = { Icon(icon, text, Modifier.size(18.dp), tint = tint) },
+        modifier = modifier.semantics { stateDescription = text },
+    )
+}
+
+/** The hashtags the account follows; each opens its feed, where it can be unfollowed. */
+@Composable
+private fun FollowedHashtags(
+    hashtags: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val openHashtag = LocalOpenHashtag.current
+    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.profile_followed_hashtags),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            hashtags.forEach { tag ->
+                AssistChip(onClick = { openHashtag(tag) }, label = { Text("#$tag") })
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Header(
@@ -203,6 +363,7 @@ private fun Header(
     onOpenNote: (String, PublicKey?) -> Unit,
     onToggleFollow: () -> Unit,
     onEditProfile: () -> Unit,
+    onOpenFollows: (PublicKey, Boolean) -> Unit,
 ) {
     val profile = state.profile
     val clipboard = LocalClipboard.current
@@ -265,13 +426,7 @@ private fun Header(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                profile?.nip05?.let { nip05 ->
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(nip05.removePrefix("_@"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(Icons.Outlined.Verified, null, Modifier.size(18.dp)) },
-                    )
-                }
+                profile?.nip05?.takeIf { it.isNotBlank() }?.let { nip05 -> Nip05Chip(nip05, state.nip05) }
                 if (state.readOnly) AssistChip(onClick = {}, label = { Text(stringResource(R.string.read_only_badge)) })
             }
             profile?.about?.takeIf { it.isNotBlank() }?.let { about ->
@@ -283,11 +438,16 @@ private fun Header(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.following_count, state.following),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                )
+                TextButton(onClick = { onOpenFollows(state.key, false) }) {
+                    Text(
+                        stringResource(R.string.following_count, state.following),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                TextButton(onClick = { onOpenFollows(state.key, true) }, modifier = Modifier.weight(1f, fill = false)) {
+                    Text(stringResource(R.string.followers), style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
                     state.key.shortNpub,
                     style = MaterialTheme.typography.labelMedium,

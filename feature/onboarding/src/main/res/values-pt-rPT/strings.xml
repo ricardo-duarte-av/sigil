@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_title">Sigil</string>
+    <string name="onboarding_tagline">O seu canto do Nostr, com uma forma só sua.</string>
+    <string name="onboarding_signer">Iniciar sessão com uma app de assinatura</string>
+    <string name="onboarding_signer_hint">A sua chave fica na app de assinatura (por exemplo, o Amber). O Sigil nunca a vê.</string>
+    <string name="onboarding_no_signer">Não foi encontrada nenhuma app de assinatura. Instale o Amber para iniciar sessão e publicar; pode sempre navegar só em leitura.</string>
+    <string name="onboarding_read_only">Navegar com uma chave pública</string>
+    <string name="onboarding_npub_label">npub ou chave pública em hex</string>
+    <string name="onboarding_npub_error">Isso não é uma chave pública. Chaves privadas (nsec) nunca são aceites aqui.</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_signer_failed">A app de assinatura não devolveu nenhuma chave.</string>
+    <string name="onboarding_create">Criar uma conta nova</string>
+    <string name="onboarding_import">Usar uma chave existente</string>
+    <string name="onboarding_local_warning">A chave fica guardada neste telemóvel, encriptada pelo Android. Uma app de assinatura como o Amber guarda-a com mais segurança, e pode passá-la para lá mais tarde.</string>
+    <string name="onboarding_name_label">O seu nome</string>
+    <string name="onboarding_secret_label">nsec, ncryptsec ou chave privada em hex</string>
+    <string name="onboarding_password_label">Palavra-passe do ncryptsec</string>
+    <string name="onboarding_import_not_a_key">Isso não é uma chave privada.</string>
+    <string name="onboarding_import_needs_password">Esta chave está encriptada: introduza a palavra-passe.</string>
+    <string name="onboarding_import_wrong_password">Palavra-passe errada, ou ncryptsec danificado.</string>
+    <string name="onboarding_bunker">Usar um assinante remoto</string>
+    <string name="onboarding_bunker_hint">Cole o endereço bunker:// do seu assinante remoto (nsec.app, nsecBunker, o bunker do Amber…). A chave fica lá; pode ser-lhe pedido que aprove numa página web.</string>
+    <string name="onboarding_bunker_label">bunker://…</string>
+    <string name="onboarding_bunker_invalid">Isso não é um endereço bunker:// com um relay.</string>
+    <string name="onboarding_bunker_refused">O assinante remoto não respondeu ou recusou a ligação.</string>
+</resources>

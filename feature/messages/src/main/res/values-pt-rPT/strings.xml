@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Voltar</string>
+    <string name="messages_title">Mensagens</string>
+    <string name="messages_subtitle">Privadas, encriptadas ponto a ponto (NIP-17)</string>
+    <string name="messages_new">Nova mensagem</string>
+    <string name="messages_empty">Ainda não há mensagens. Comece uma em Nova mensagem, ou a partir do perfil de alguém.</string>
+    <string name="messages_you">Eu: %1$s</string>
+    <string name="messages_notes_to_self">Notas para mim</string>
+    <string name="messages_read_only">Esta conta só tem uma chave pública, por isso não pode ler nem enviar mensagens privadas.</string>
+    <string name="messages_inbox_missing">Ainda não lhe conseguem enviar mensagens com fiabilidade: não indicou que relays devem guardar as suas mensagens privadas. O Sigil pode usar os seus relays de leitura.</string>
+    <string name="messages_inbox_set_up">Configurar a minha caixa</string>
+    <string name="messages_inbox_ready">A sua caixa está configurada</string>
+    <string name="messages_inbox_queued">Guardado; será publicado quando houver um relay acessível</string>
+    <string name="messages_inbox_failed">Não foi possível configurar a caixa</string>
+    <plurals name="messages_waiting">
+        <item quantity="one">%1$d mensagem está à espera que o seu assinante a abra.</item>
+        <item quantity="many">%1$d mensagens estão à espera que o seu assinante as abra.</item>
+        <item quantity="other">%1$d mensagens estão à espera que o seu assinante as abra.</item>
+    </plurals>
+    <string name="messages_open_waiting">Abrir</string>
+    <string name="chat_placeholder">Mensagem</string>
+    <string name="chat_send">Enviar</string>
+    <string name="chat_private">Só as pessoas desta conversa a podem ler. Os relays não veem o texto nem entre quem é.</string>
+    <string name="chat_no_inbox">%1$s não configurou uma caixa de mensagens privadas; as mensagens vão para os relays habituais e podem perder-se.</string>
+    <string name="chat_unreachable">Ainda não há nenhum relay para entregar esta conversa.</string>
+    <string name="chat_nowhere">Não enviada: não há nenhum relay para a entregar</string>
+    <string name="chat_queued">Nenhum relay a aceitou ainda; o Sigil vai continuar a tentar</string>
+    <string name="chat_failed">Não enviada: o assinante não a assinou</string>
+    <string name="new_chat_search">Pesquise quem segue, ou cole um npub</string>
+    <string name="new_chat_hint">Siga pessoas para as encontrar aqui, ou cole o npub delas.</string>
+    <string name="inbox_title">Caixa de mensagens</string>
+    <string name="inbox_subtitle">Onde os outros entregam as suas mensagens privadas</string>
+    <string name="inbox_explain">As outras apps enviam as suas mensagens privadas para estes relays (NIP-17), por isso escolha relays de confiança que as aceitem. Dois ou três chegam. Os relays que exigem início de sessão para as ler são os mais privados.</string>
+    <string name="inbox_none">Ainda não tem caixa: a maioria das apps não lhe consegue enviar mensagens privadas. Adicione um relay abaixo.</string>
+    <string name="inbox_refuses">Recusa mensagens privadas: remova-o</string>
+    <string name="inbox_remove">Remover %1$s</string>
+    <string name="inbox_status_connected">Ligado</string>
+    <string name="inbox_status_connecting">A ligar…</string>
+    <string name="inbox_status_waiting">Inacessível, a tentar de novo</string>
+    <string name="inbox_status_idle">Desligado</string>
+    <string name="inbox_add_label">wss://…</string>
+    <string name="inbox_add_error">Isso não é o endereço de um relay</string>
+    <string name="inbox_add">Adicionar</string>
+    <string name="inbox_suggested">Sugeridos (os seus relays primeiro)</string>
+    <string name="inbox_save">Guardar caixa</string>
+    <string name="inbox_saved">Caixa guardada: %1$d de %2$d relays aceitaram-na</string>
+    <string name="inbox_edit">Editar caixa de mensagens</string>
+</resources>

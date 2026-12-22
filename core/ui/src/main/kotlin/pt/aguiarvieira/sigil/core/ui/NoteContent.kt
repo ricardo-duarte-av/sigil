@@ -38,9 +38,10 @@ import pt.aguiarvieira.sigil.core.nostr.NostrContent
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 
 /**
- * A note's text with tappable links and `nostr:` mentions, followed by its images and videos.
+ * A note's text with tappable links, `#hashtags` and `nostr:` mentions, followed by its images and videos.
  * [media] is the note's `imeta`; a [contentWarning] (NIP-36) covers everything until tapped.
- * Quoted notes show as a tappable "Quoted note" chip for now; inline quote cards come later.
+ * With [embeds], quoted notes show as cards below the text and the first link as a preview (when
+ * media loads by itself: fetching it tells the site who's reading); without, quotes are inline links.
  */
 @Composable
 fun NoteContent(
@@ -52,6 +53,7 @@ fun NoteContent(
     maxLines: Int = Int.MAX_VALUE,
     media: Map<String, MediaMeta> = emptyMap(),
     contentWarning: String? = null,
+    embeds: Boolean = true,
 ) {
     var revealed by rememberSaveable(content) { mutableStateOf(false) }
     if (contentWarning != null && !revealed) {
@@ -61,9 +63,25 @@ fun NoteContent(
     val parts = remember(content, media) { NostrContent.parse(content.trim(), media) }
     val linkColor = MaterialTheme.colorScheme.primary
     val quoteLabel = stringResource(R.string.quoted_note)
+    val openHashtag = LocalOpenHashtag.current
     val text =
-        remember(parts, linkColor, quoteLabel) {
-            annotated(parts, linkColor, quoteLabel, onOpenProfile, onOpenNote)
+        remember(parts, linkColor, quoteLabel, openHashtag, embeds) {
+            val shown = if (embeds) parts.filterNot { it is ContentPart.Quote } else parts
+            annotated(shown, linkColor, quoteLabel, Opens(onOpenProfile, onOpenNote, openHashtag)).trimEnd()
+        }
+    val quotes =
+        if (embeds) {
+            remember(parts) {
+                parts.filterIsInstance<ContentPart.Quote>().distinctBy { it.noteId }
+            }
+        } else {
+            emptyList()
+        }
+    val previewUrl =
+        if (embeds && LocalMediaPolicy.current.autoLoad) {
+            remember(parts) { parts.firstNotNullOfOrNull { (it as? ContentPart.Link)?.url } }
+        } else {
+            null
         }
     val gallery =
         remember(parts, media) {
@@ -82,8 +100,20 @@ fun NoteContent(
             Text(text = text, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
         MediaGallery(gallery)
+        quotes.take(MAX_QUOTES).forEach { quote ->
+            QuoteCard(quote.noteId, quote.author, onOpenProfile, onOpenNote)
+        }
+        if (quotes.isEmpty() && gallery.isEmpty()) previewUrl?.let { LinkPreviewCard(it) }
     }
 }
+
+/** Without the whitespace a removed quote leaves at the end. */
+private fun AnnotatedString.trimEnd(): AnnotatedString {
+    val end = text.indexOfLast { !it.isWhitespace() } + 1
+    return if (end == length) this else subSequence(0, end)
+}
+
+private const val MAX_QUOTES = 3
 
 @Composable
 private fun ContentWarning(
@@ -117,12 +147,18 @@ private fun ContentWarning(
     }
 }
 
+/** Where a note's links lead. */
+private class Opens(
+    val profile: (PublicKey) -> Unit,
+    val note: (String, PublicKey?) -> Unit,
+    val hashtag: (String) -> Unit,
+)
+
 private fun annotated(
     parts: List<ContentPart>,
     linkColor: Color,
     quoteLabel: String,
-    onOpenProfile: (PublicKey) -> Unit,
-    onOpenNote: (String, PublicKey?) -> Unit,
+    open: Opens,
 ): AnnotatedString {
     val linkStyle = TextLinkStyles(SpanStyle(color = linkColor))
     val mentionStyle = TextLinkStyles(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold))
@@ -142,14 +178,20 @@ private fun annotated(
                 }
 
                 is ContentPart.Mention -> {
-                    withLink(LinkAnnotation.Clickable(part.raw, mentionStyle) { onOpenProfile(part.key) }) {
+                    withLink(LinkAnnotation.Clickable(part.raw, mentionStyle) { open.profile(part.key) }) {
                         append("@" + part.key.shortNpub)
                     }
                 }
 
                 is ContentPart.Quote -> {
-                    val open = LinkAnnotation.Clickable(part.raw, mentionStyle) { onOpenNote(part.noteId, part.author) }
-                    withLink(open) { append("❝ $quoteLabel") }
+                    val quote = LinkAnnotation.Clickable(part.raw, mentionStyle) { open.note(part.noteId, part.author) }
+                    withLink(quote) { append("❝ $quoteLabel") }
+                }
+
+                is ContentPart.Hashtag -> {
+                    withLink(LinkAnnotation.Clickable(part.raw, linkStyle) { open.hashtag(part.tag) }) {
+                        append(part.raw)
+                    }
                 }
             }
         }

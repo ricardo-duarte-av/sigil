@@ -33,6 +33,7 @@ import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
+import pt.aguiarvieira.sigil.core.data.settings.Settings
 import pt.aguiarvieira.sigil.core.database.MessageEntity
 import pt.aguiarvieira.sigil.navigation.LaunchTarget
 import javax.inject.Inject
@@ -54,6 +55,7 @@ class SystemNotifications
         private val dms: DirectMessages,
         private val notifications: Notifications,
         private val repository: NostrRepository,
+        private val settings: Settings,
     ) {
         /** Posts what's new since the last check and reports what it found (and why it stayed quiet). */
         suspend fun post(account: Account): BackgroundRun {
@@ -108,11 +110,19 @@ class SystemNotifications
             context.notifiedStore.edit { it[key(ACTIVITY, hex)] = at }
         }
 
+        /** Announces what the settings let through; the rest still counts as announced. */
         private suspend fun announce(
-            messages: List<MessageEntity>,
-            activity: List<Activity>,
-            locked: Int,
+            allMessages: List<MessageEntity>,
+            allActivity: List<Activity>,
+            allLocked: Int,
         ) {
+            val wanted = settings.values.first()
+            val messages = if (wanted.notifyMessages) allMessages else emptyList()
+            val locked = if (wanted.notifyMessages) allLocked else 0
+            val activity =
+                allActivity.filter {
+                    if (it.kind == NotificationKind.Reply) wanted.notifyReplies else wanted.notifyActivity
+                }
             val people =
                 repository
                     .profiles(
@@ -190,7 +200,8 @@ class SystemNotifications
         private fun notifyReactions(items: List<Activity>) {
             if (items.isEmpty()) return
             val reactions = items.count { it.kind == NotificationKind.Reaction }
-            val reposts = items.size - reactions
+            val zaps = items.count { it.kind == NotificationKind.Zap }
+            val reposts = items.size - reactions - zaps
             val parts =
                 listOfNotNull(
                     reactions.takeIf { it > 0 }?.let {
@@ -207,6 +218,7 @@ class SystemNotifications
                             it
                         )
                     },
+                    zaps.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.notify_zaps, it, it) },
                 )
             notify(
                 ACTIVITY_ID,
@@ -290,6 +302,7 @@ class SystemNotifications
             const val CHANNEL_MESSAGES = "messages"
             const val CHANNEL_MENTIONS = "mentions"
             const val CHANNEL_ACTIVITY = "activity"
+            const val CHANNEL_LIVE = "live"
             private const val ACTIVITY = "activity"
             private const val MILLIS = 1000
             private const val ACTIVITY_WINDOW = 100
@@ -310,6 +323,7 @@ class SystemNotifications
                     Triple(CHANNEL_MESSAGES, R.string.channel_messages, NotificationManagerCompat.IMPORTANCE_HIGH),
                     Triple(CHANNEL_MENTIONS, R.string.channel_mentions, NotificationManagerCompat.IMPORTANCE_DEFAULT),
                     Triple(CHANNEL_ACTIVITY, R.string.channel_activity, NotificationManagerCompat.IMPORTANCE_LOW),
+                    Triple(CHANNEL_LIVE, R.string.channel_live, NotificationManagerCompat.IMPORTANCE_MIN),
                 ).forEach { (id, name, importance) ->
                     manager.createNotificationChannel(
                         NotificationChannelCompat.Builder(id, importance).setName(context.getString(name)).build(),

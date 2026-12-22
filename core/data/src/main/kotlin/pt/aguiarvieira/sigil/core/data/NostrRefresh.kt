@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_BOOKMARKS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_GENERIC_REPOST
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_INTERESTS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_MUTE_LIST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
@@ -16,12 +18,16 @@ import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_RELAY_L
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_REPOST
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.sync.OutboxRouter
+import pt.aguiarvieira.sigil.core.data.zap.ZapReceipts
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** The most followers [NostrRefresh.followers] asks for; a list that long may be cut short. */
+const val FOLLOWERS_LIMIT = 1000
 
 /**
  * Fills the cache from relays for what screens show. Each `sync*` returns when the relays have
@@ -92,6 +98,54 @@ class NostrRefresh
             syncMissingProfiles()
         }
 
+        /** Notes by id that the cache lacks (bookmarks, quotes), from the starter relays and [hint]'s. */
+        suspend fun syncNotes(
+            ids: Collection<String>,
+            hint: PublicKey?,
+        ) {
+            val missing = ids.distinct().chunked(QUERY_CHUNK).flatMap { chunk -> chunk - dao.knownNotes(chunk).toSet() }
+            if (missing.isEmpty()) return
+            val relays = DefaultRelays.starters + hint?.let { router.route(listOf(it.hex)).keys }.orEmpty()
+            sync.fetch(relays.distinct(), missing.chunked(AUTHORS_PER_FILTER).map { Filter(ids = it) })
+            syncMissingProfiles()
+        }
+
+        /**
+         * Who follows [key]: the follow lists (kind 3) that name it, as the indexers know them. Returns
+         * the followers' keys (hex), at most [FOLLOWERS_LIMIT].
+         */
+        suspend fun followers(key: PublicKey): List<String> {
+            val found = linkedSetOf<String>()
+            sync.fetch(
+                DefaultRelays.indexers + DefaultRelays.starters,
+                listOf(
+                    Filter(kinds = listOf(KIND_FOLLOWS), tags = mapOf("p" to listOf(key.hex)), limit = FOLLOWERS_LIMIT)
+                ),
+                // Only who wrote them matters: their whole follow lists would just bloat the cache.
+                ingest = false,
+            ) { found += it.pubKey }
+            syncMissingProfiles(found)
+            return found.toList()
+        }
+
+        /** Recent notes tagged `#`[tag], from the starter and search relays (where most tagged notes land). */
+        suspend fun syncHashtag(tag: String) {
+            sync.fetch(HASHTAG_RELAYS, listOf(hashtagFilter(tag, limit = HASHTAG_LIMIT)))
+            syncMissingProfiles()
+        }
+
+        /** Keeps a hashtag feed live: new notes tagged `#`[tag], while collected. */
+        fun liveHashtag(
+            tag: String,
+            sinceSeconds: Long,
+        ): Flow<RelayMessage> = sync.live(HASHTAG_RELAYS, listOf(hashtagFilter(tag, since = sinceSeconds)))
+
+        private fun hashtagFilter(
+            tag: String,
+            limit: Int? = null,
+            since: Long? = null,
+        ) = Filter(kinds = listOf(KIND_NOTE), tags = mapOf("t" to listOf(tag)), limit = limit, since = since)
+
         /**
          * Fetches profiles for the authors of recent notes the cache has no profile for (Global and
          * threads bring in strangers). Asked of the indexers and the starter relays, where most
@@ -135,6 +189,12 @@ class NostrRefresh
                 listOf(
                     Filter(ids = listOf(root)),
                     Filter(kinds = listOf(KIND_NOTE), tags = mapOf("e" to listOf(root)), limit = THREAD_LIMIT),
+                    // Zap receipts for the root and the note opened, for their ⚡ totals.
+                    Filter(
+                        kinds = listOf(ZapReceipts.KIND),
+                        tags = mapOf("e" to listOf(root, noteId).distinct()),
+                        limit = THREAD_LIMIT,
+                    ),
                 ),
             )
             syncMissingProfiles()
@@ -175,10 +235,20 @@ class NostrRefresh
             const val GLOBAL_LIMIT = 300
             const val MISSING_PROFILES = 400
             const val PROFILE_LIMIT = 100
+            const val HASHTAG_LIMIT = 200
+            val HASHTAG_RELAYS = (DefaultRelays.starters + DefaultRelays.search).distinct()
             const val THREAD_LIMIT = 500
             val FEED_KINDS = listOf(KIND_NOTE, KIND_REPOST, KIND_GENERIC_REPOST)
             val ACCOUNT_KINDS =
-                listOf(KIND_METADATA, KIND_FOLLOWS, KIND_RELAY_LIST, Nip17.KIND_DM_RELAYS, KIND_MUTE_LIST)
+                listOf(
+                    KIND_METADATA,
+                    KIND_FOLLOWS,
+                    KIND_RELAY_LIST,
+                    Nip17.KIND_DM_RELAYS,
+                    KIND_MUTE_LIST,
+                    KIND_INTERESTS,
+                    KIND_BOOKMARKS,
+                )
             val OWN_ACTION_KINDS = listOf(KIND_REACTION, KIND_REPOST)
             const val OWN_ACTIONS_LIMIT = 500
         }

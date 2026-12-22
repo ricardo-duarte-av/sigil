@@ -12,9 +12,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pt.aguiarvieira.sigil.core.data.PrivateMutes
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.settings.Settings
+import pt.aguiarvieira.sigil.core.data.settings.SettingsValues
 import pt.aguiarvieira.sigil.core.data.write.Publisher
 import javax.inject.Inject
 
@@ -36,7 +39,13 @@ class RootViewModel
         accounts: AccountStore,
         private val signers: SignerProvider,
         publisher: Publisher,
+        settings: Settings,
+        private val privateMutes: PrivateMutes,
     ) : ViewModel() {
+        /** Appearance and the rest; null until first read, so the theme doesn't flash. */
+        val settings: StateFlow<SettingsValues?> =
+            settings.values.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
         val state: StateFlow<RootState> =
             accounts.account
                 .map { account -> account?.let { RootState.SignedIn(it) } ?: RootState.SignedOut }
@@ -54,6 +63,9 @@ class RootViewModel
 
         /** Web pages a NIP-46 bunker wants the user to open to approve a request. */
         val bunkerAuthUrls: Flow<String> = signers.authUrls
+
+        /** Keeps [account]'s private mutes open while collected: from the activity, so a signer app can ask. */
+        suspend fun openPrivateMutes(account: Account) = privateMutes.watch(account)
 
         /** The signer app bridge for [account]: the activity launches its approval intents. */
         fun signerLauncher(account: Account): NostrSignerExternal? = signers.launcherFor(account)

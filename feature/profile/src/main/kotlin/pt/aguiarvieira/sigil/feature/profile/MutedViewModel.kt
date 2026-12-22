@@ -41,6 +41,8 @@ data class MutedState(
     /** Words, and hashtags as `#tag`. */
     val words: List<String> = emptyList(),
     val threads: List<String> = emptyList(),
+    /** Entries from the list's private, encrypted part, as `tag:value` (word, t, p, e). */
+    val private: Set<String> = emptySet(),
     val canSign: Boolean = true,
     val busy: Boolean = false,
 )
@@ -74,6 +76,7 @@ class MutedViewModel
                     people = people.sortedBy { it.profile?.name?.lowercase() ?: "~" + it.key.npub },
                     words = (mutes.words.sorted() + mutes.hashtags.sorted().map { "#$it" }),
                     threads = mutes.threads.toList(),
+                    private = mutes.private,
                     canSign = account?.canSign ?: false,
                     busy = busy,
                 )

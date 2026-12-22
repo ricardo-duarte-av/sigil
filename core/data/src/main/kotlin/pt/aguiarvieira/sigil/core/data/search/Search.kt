@@ -1,25 +1,15 @@
 package pt.aguiarvieira.sigil.core.data.search
 
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import pt.aguiarvieira.sigil.core.data.identity.Nip05
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.nostr.ContentPart
 import pt.aguiarvieira.sigil.core.nostr.DefaultRelays
 import pt.aguiarvieira.sigil.core.nostr.NostrContent
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +31,11 @@ sealed interface SearchTarget {
         val id: String,
         val author: PublicKey?,
     ) : SearchTarget
+
+    /** A `#hashtag`, lowercased: its feed. */
+    data class Hashtag(
+        val tag: String,
+    ) : SearchTarget
 }
 
 /**
@@ -53,24 +48,19 @@ class Search
     @Inject
     constructor(
         private val sync: NostrSync,
+        private val nip05: Nip05,
     ) {
-        private val http by lazy {
-            OkHttpClient
-                .Builder()
-                .callTimeout(NIP05_TIMEOUT_S, TimeUnit.SECONDS)
-                .followRedirects(false) // NIP-05: the answer must come from the domain itself.
-                .build()
-        }
-
-        /** The profile or note [query] names outright, if it does. */
+        /** The profile, note or hashtag [query] names outright, if it does. */
         suspend fun target(query: String): SearchTarget? {
             val text = query.trim()
             val bech32 = text.removePrefix("nostr:")
             val part = NostrContent.parse("nostr:$bech32").singleOrNull()
+            val hashtag = NostrContent.parse(text).singleOrNull() as? ContentPart.Hashtag
             return when {
+                hashtag != null -> SearchTarget.Hashtag(hashtag.tag)
                 part is ContentPart.Mention -> SearchTarget.Profile(part.key)
                 part is ContentPart.Quote -> SearchTarget.Note(part.noteId, part.author)
-                NIP05.matches(text) -> nip05(text)?.let(SearchTarget::Profile)
+                Nip05.isAddress(text) -> nip05.lookup(text)?.let(SearchTarget::Profile)
                 else -> PublicKey.parse(text)?.let(SearchTarget::Profile)
             }
         }
@@ -115,32 +105,9 @@ class Search
             return found.distinctBy { it.second }
         }
 
-        /** NIP-05: `name@domain` → the key the domain's `nostr.json` gives for that name. */
-        private suspend fun nip05(address: String): PublicKey? =
-            withContext(Dispatchers.IO) {
-                val (name, domain) = address.lowercase().split("@", limit = 2)
-                val url =
-                    HttpUrl
-                        .Builder()
-                        .scheme("https")
-                        .host(domain)
-                        .addPathSegments(".well-known/nostr.json")
-                        .addQueryParameter("name", name)
-                        .build()
-                runCatching {
-                    http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
-                        val names = Json.parseToJsonElement(response.body.string()).jsonObject["names"] as? JsonObject
-                        (names?.get(name) as? JsonPrimitive)?.contentOrNull?.let(PublicKey::parse)
-                    }
-                }.getOrNull()
-            }
-
         private companion object {
             const val MIN_QUERY = 2
             const val PEOPLE = 30
             const val NOTES = 60
-            const val NIP05_TIMEOUT_S = 8L
-            val NIP05 = Regex("""^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$""", RegexOption.IGNORE_CASE)
         }
     }

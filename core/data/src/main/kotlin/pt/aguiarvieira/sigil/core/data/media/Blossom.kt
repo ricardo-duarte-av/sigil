@@ -40,7 +40,8 @@ data class Uploaded(
     val height: Int? = null,
     val blurhash: String? = null,
 ) {
-    fun imeta(): List<String> =
+    /** The `imeta` tag, with [alt] text (a description for screen readers) when there is some. */
+    fun imeta(alt: String? = null): List<String> =
         listOfNotNull(
             "imeta",
             "url $url",
@@ -49,6 +50,7 @@ data class Uploaded(
             "size $size",
             if (width != null && height != null) "dim ${width}x$height" else null,
             blurhash?.let { "blurhash $it" },
+            alt?.trim()?.takeIf { it.isNotEmpty() }?.let { "alt " + it.replace('\n', ' ') },
         )
 }
 

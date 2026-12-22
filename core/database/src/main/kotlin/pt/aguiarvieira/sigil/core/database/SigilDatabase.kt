@@ -23,8 +23,12 @@ import kotlinx.coroutines.Dispatchers
         GiftWrapEntity::class,
         MessageEntity::class,
         MuteListEntity::class,
+        InterestListEntity::class,
+        ZapEntity::class,
+        DeletionEntity::class,
+        BookmarkListEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -50,7 +54,7 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -82,6 +86,34 @@ internal val MIGRATION_6_7 =
             connection.execSQL(
                 "CREATE TABLE IF NOT EXISTS `mute_lists` (`pubkey` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
                     "`tags` TEXT NOT NULL, `content` TEXT NOT NULL, PRIMARY KEY(`pubkey`))",
+            )
+        }
+    }
+
+/** NIP-51 interests (followed hashtags) and bookmarks, NIP-57 zap receipts and NIP-09 deletions. */
+internal val MIGRATION_7_8 =
+    object : Migration(7, 8) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `interest_lists` (`pubkey` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`tags` TEXT NOT NULL, `content` TEXT NOT NULL, PRIMARY KEY(`pubkey`))",
+            )
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `zaps` (`id` TEXT NOT NULL, `noteId` TEXT, `recipient` TEXT NOT NULL, " +
+                    "`sender` TEXT, `msats` INTEGER NOT NULL, `comment` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_zaps_noteId` ON `zaps` (`noteId`)")
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `deletions` (`id` TEXT NOT NULL, `pubkey` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `bookmark_lists` (`pubkey` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`tags` TEXT NOT NULL, `content` TEXT NOT NULL, PRIMARY KEY(`pubkey`))",
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_zaps_recipient_createdAt` ON `zaps` (`recipient`, `createdAt`)",
             )
         }
     }

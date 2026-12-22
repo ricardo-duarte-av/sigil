@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sigil</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_explore">Explorar</string>
+    <string name="nav_messages">Mensagens</string>
+    <string name="nav_notifications">Notificações</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="coming_soon">Chega numa próxima versão</string>
+    <string name="channel_messages">Mensagens privadas</string>
+    <string name="channel_mentions">Respostas e menções</string>
+    <string name="channel_activity">Gostos, partilhas e zaps</string>
+    <string name="notify_you">Eu</string>
+    <string name="notify_message_hidden">Nova mensagem privada</string>
+    <plurals name="notify_locked">
+        <item quantity="one">%1$d nova mensagem privada</item>
+        <item quantity="many">%1$d novas mensagens privadas</item>
+        <item quantity="other">%1$d novas mensagens privadas</item>
+    </plurals>
+    <string name="notify_locked_text">Abra o Sigil para desencriptar. Para ler as mensagens aqui, deixe o seu assinante permitir sempre que o Sigil desencripte.</string>
+    <string name="notify_replied">%1$s respondeu-lhe ou mencionou-o</string>
+    <string name="notify_activity">Novidades nas suas notas: %1$s</string>
+    <plurals name="notify_likes">
+        <item quantity="one">%1$d gosto</item>
+        <item quantity="many">%1$d gostos</item>
+        <item quantity="other">%1$d gostos</item>
+    </plurals>
+    <plurals name="notify_zaps">
+        <item quantity="one">%1$d zap</item>
+        <item quantity="many">%1$d zaps</item>
+        <item quantity="other">%1$d zaps</item>
+    </plurals>
+    <plurals name="notify_reposts">
+        <item quantity="one">%1$d partilha</item>
+        <item quantity="many">%1$d partilhas</item>
+        <item quantity="other">%1$d partilhas</item>
+    </plurals>
+    <string name="detail_pick_note">Abra uma nota para a ler aqui</string>
+    <string name="detail_pick_chat">Escolha uma conversa</string>
+    <string name="channel_live">Ligação em direto</string>
+    <string name="live_title">Notificações em direto ativas</string>
+    <string name="live_text">À escuta nos seus relays de entrada, para mensagens e respostas</string>
+</resources>

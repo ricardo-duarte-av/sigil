@@ -28,10 +28,21 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import javax.inject.Inject
 
-enum class Feed { Following, Global }
+/** What Home shows: people the account follows, the starter relays' Global, or a followed hashtag. */
+sealed interface Feed {
+    data object Following : Feed
+
+    data object Global : Feed
+
+    data class Hashtag(
+        val tag: String,
+    ) : Feed
+}
 
 data class HomeState(
     val feed: Feed = Feed.Following,
+    /** The account's followed hashtags, each a chip of its own. */
+    val hashtags: List<String> = emptyList(),
     val notes: List<Note> = emptyList(),
     val refreshing: Boolean = false,
     /** True until the first refresh of this feed has finished, so empty means "nothing yet". */
@@ -63,20 +74,25 @@ class HomeViewModel
             combine(account, feed, limit) { key, feed, limit -> Triple(key, feed, limit) }
                 .flatMapLatest { (key, feed, limit) ->
                     when {
+                        feed is Feed.Hashtag -> repository.hashtagFeed(feed.tag, limit)
                         feed == Feed.Global -> repository.globalFeed(limit)
                         key != null -> repository.homeFeed(key, limit)
                         else -> flowOf(emptyList())
                     }
                 }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
+        private val hashtags =
+            repository.followedHashtags.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
         private val followCount =
             account.flatMapLatest { key -> if (key == null) flowOf(0) else repository.follows(key).map { it.size } }
 
         val state: StateFlow<HomeState> =
-            combine(feed, notes, status, followCount) { feed, notes, status, follows ->
+            combine(feed, notes, status, followCount, hashtags) { feed, notes, status, follows, hashtags ->
                 val refreshed = feed in status.refreshed
                 HomeState(
                     feed = feed,
+                    hashtags = hashtags,
                     notes = notes,
                     refreshing = status.refreshing,
                     loading = !refreshed,
@@ -90,6 +106,21 @@ class HomeViewModel
             viewModelScope.launch {
                 account.filterNotNull().collectLatest { key ->
                     refresh.liveHome(key, sinceSeconds = System.currentTimeMillis() / MILLIS).collect {}
+                }
+            }
+            // Live: new notes in the hashtag chip being looked at.
+            viewModelScope.launch {
+                feed.collectLatest { feed ->
+                    if (feed is Feed.Hashtag) {
+                        refresh.liveHashtag(feed.tag, sinceSeconds = System.currentTimeMillis() / MILLIS).collect {}
+                    }
+                }
+            }
+            // A hashtag unfollowed (here or in another client) takes its chip away: back to Following.
+            viewModelScope.launch {
+                hashtags.collect { tags ->
+                    val current = feed.value
+                    if (current is Feed.Hashtag && current.tag !in tags) select(Feed.Following)
                 }
             }
             // Names and pictures for authors the cache doesn't know yet.
@@ -126,6 +157,10 @@ class HomeViewModel
 
                         Feed.Global -> {
                             refresh.syncGlobal()
+                        }
+
+                        is Feed.Hashtag -> {
+                            refresh.syncHashtag(target.tag)
                         }
                     }
                 } finally {

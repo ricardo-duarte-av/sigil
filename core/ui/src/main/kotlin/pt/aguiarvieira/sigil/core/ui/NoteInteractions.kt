@@ -9,14 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -27,6 +33,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,8 +43,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
@@ -58,6 +67,15 @@ class NoteInteractions(
     val onLike: (Note) -> Unit,
     val onRepost: (Note) -> Unit,
     val onMute: (MuteTarget) -> Unit = {},
+    /** Notes the account has zapped, and sats zapped per note. */
+    val zapped: Set<String> = emptySet(),
+    val zapSats: Map<String, Long> = emptyMap(),
+    /** The signed-in account (hex), whose notes can be deleted. */
+    val me: String? = null,
+    val bookmarked: Set<String> = emptySet(),
+    val onDelete: (Note) -> Unit = {},
+    /** Adds (true) or removes (false) the note from the account's bookmarks. */
+    val onBookmark: (Note, Boolean) -> Unit = { _, _ -> },
 )
 
 /**
@@ -79,6 +97,8 @@ fun rememberNoteInteractions(
             WriteMessage.Failed to stringResource(R.string.message_failed),
             WriteMessage.Reposted to stringResource(R.string.message_reposted),
             WriteMessage.Muted to stringResource(R.string.message_muted),
+            WriteMessage.Followed to "",
+            WriteMessage.Deleted to stringResource(R.string.message_deleted),
         )
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) }
@@ -92,6 +112,12 @@ fun rememberNoteInteractions(
             onLike = { viewModel.react(it.id) },
             onRepost = { viewModel.repost(it.id) },
             onMute = viewModel::mute,
+            zapped = state.interactions.zapped,
+            zapSats = state.interactions.zapSats,
+            me = state.me,
+            bookmarked = state.interactions.bookmarked,
+            onDelete = { viewModel.delete(it.id) },
+            onBookmark = { note, add -> viewModel.bookmark(note.id, add) },
         )
     }
 }
@@ -168,61 +194,161 @@ internal fun NoteActionRow(
                     },
             )
         }
-        MoreMenu(note, interactions.onMute)
+        ZapButton(note, zapped = note.id in interactions.zapped, sats = interactions.zapSats[note.id] ?: 0)
+        MoreMenu(note, interactions)
     }
 }
 
-/** Mute the author or the thread, copy the note's link or text. */
+/** ⚡ with the sats the note has drawn; opens the app's zap sheet for the note. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ZapButton(
+    note: Note,
+    zapped: Boolean,
+    sats: Long,
+) {
+    val openZap = LocalOpenZap.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconToggleButton(
+            checked = zapped,
+            onCheckedChange = { openZap(ZapTarget(note.author, note.id)) },
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors =
+                IconButtonDefaults.iconToggleButtonColors(
+                    checkedContentColor = MaterialTheme.colorScheme.secondary
+                ),
+        ) {
+            Icon(
+                if (zapped) Icons.Filled.Bolt else Icons.Outlined.Bolt,
+                contentDescription = stringResource(R.string.action_zap),
+            )
+        }
+        if (sats > 0) {
+            Text(
+                compactSats(sats),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 950, 1.2k, 21k, 1.5M: short enough for the action row. */
+internal fun compactSats(sats: Long): String =
+    when {
+        sats >= MILLION -> trimmed(sats / MILLION.toDouble()) + "M"
+        sats >= THOUSAND -> trimmed(sats / THOUSAND.toDouble()) + "k"
+        else -> sats.toString()
+    }
+
+private fun trimmed(value: Double): String =
+    if (value >= TEN) value.toLong().toString() else "%.1f".format(java.util.Locale.ROOT, value).removeSuffix(".0")
+
+private const val THOUSAND = 1_000L
+private const val MILLION = 1_000_000L
+private const val TEN = 10
+
+/** One entry of the ⋮ menu. */
+private class MenuEntry(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Bookmark; mute the author or the thread (others' notes); copy the link or text; delete (own notes,
+ * after a confirmation).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MoreMenu(
     note: Note,
-    onMute: (MuteTarget) -> Unit,
+    interactions: NoteInteractions,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val own = note.author.hex == interactions.me
+    val bookmarked = note.id in interactions.bookmarked
 
     fun copy(text: String) {
-        open = false
         scope.launch { clipboard.setClipEntry(ClipData.newPlainText("note", text).toClipEntry()) }
     }
+    val entries =
+        buildList {
+            add(
+                MenuEntry(
+                    stringResource(if (bookmarked) R.string.action_unbookmark else R.string.action_bookmark),
+                    if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                ) { interactions.onBookmark(note, !bookmarked) },
+            )
+            if (!own) {
+                val author = note.authorName ?: note.author.shortNpub
+                add(
+                    MenuEntry(stringResource(R.string.action_mute_author, author), Icons.Outlined.PersonOff) {
+                        interactions.onMute(MuteTarget.Person(note.author.hex))
+                    },
+                )
+                add(
+                    MenuEntry(stringResource(R.string.action_mute_thread), Icons.AutoMirrored.Outlined.VolumeOff) {
+                        interactions.onMute(MuteTarget.Thread(note.rootId ?: note.id))
+                    },
+                )
+            }
+            add(
+                MenuEntry(stringResource(R.string.action_copy_link), Icons.Outlined.Link) {
+                    copy("nostr:" + NEvent.create(note.id, note.author.hex, NOTE_KIND, relays = emptyList()))
+                },
+            )
+            add(MenuEntry(stringResource(R.string.action_copy_text), Icons.Outlined.ContentCopy) { copy(note.content) })
+            if (own) {
+                add(
+                    MenuEntry(stringResource(R.string.action_delete), Icons.Outlined.Delete) { confirmDelete = true }
+                )
+            }
+        }
     Box {
         IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                onClick = {
-                    open = false
-                    onMute(MuteTarget.Person(note.author.hex))
-                },
-                text = { Text(stringResource(R.string.action_mute_author, note.authorName ?: note.author.shortNpub)) },
-                shape = MenuDefaults.leadingItemShape,
-                leadingIcon = { Icon(Icons.Outlined.PersonOff, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                onClick = {
-                    open = false
-                    onMute(MuteTarget.Thread(note.rootId ?: note.id))
-                },
-                text = { Text(stringResource(R.string.action_mute_thread)) },
-                shape = MenuDefaults.middleItemShape,
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.VolumeOff, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                onClick = { copy("nostr:" + NEvent.create(note.id, note.author.hex, NOTE_KIND, relays = emptyList())) },
-                text = { Text(stringResource(R.string.action_copy_link)) },
-                shape = MenuDefaults.middleItemShape,
-                leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                onClick = { copy(note.content) },
-                text = { Text(stringResource(R.string.action_copy_text)) },
-                shape = MenuDefaults.trailingItemShape,
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-            )
+            entries.forEachIndexed { index, entry ->
+                DropdownMenuItem(
+                    onClick = {
+                        open = false
+                        entry.onClick()
+                    },
+                    text = { Text(entry.label) },
+                    shape =
+                        when (index) {
+                            0 -> MenuDefaults.leadingItemShape
+                            entries.lastIndex -> MenuDefaults.trailingItemShape
+                            else -> MenuDefaults.middleItemShape
+                        },
+                    leadingIcon = { Icon(entry.icon, contentDescription = null) },
+                )
+            }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+            title = { Text(stringResource(R.string.delete_title)) },
+            text = { Text(stringResource(R.string.delete_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        interactions.onDelete(note)
+                    },
+                ) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 

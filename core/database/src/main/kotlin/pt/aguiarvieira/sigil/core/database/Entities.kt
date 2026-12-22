@@ -71,6 +71,55 @@ data class MuteListEntity(
     val content: String,
 )
 
+/**
+ * The newest NIP-51 interests list (kind 10015) per author: followed hashtags among its public
+ * [tags] (as JSON), with [content] kept for an edit as for mutes.
+ */
+@Entity(tableName = "interest_lists")
+data class InterestListEntity(
+    @PrimaryKey val pubkey: String,
+    val createdAt: Long,
+    val tags: String,
+    val content: String,
+)
+
+/**
+ * A NIP-57 zap receipt (kind 9735): [msats] paid to [recipient] by [sender] (from the zap request
+ * the receipt carries), for [noteId] when a note was zapped, with the sender's [comment].
+ */
+@Entity(tableName = "zaps", indices = [Index("noteId"), Index("recipient", "createdAt")])
+data class ZapEntity(
+    @PrimaryKey val id: String,
+    val noteId: String?,
+    val recipient: String,
+    val sender: String?,
+    val msats: Long,
+    val comment: String,
+    val createdAt: Long,
+)
+
+/** A NIP-09 deletion: [id] was retracted by its author, [pubkey]. Kept so a relay can't bring it back. */
+@Entity(tableName = "deletions")
+data class DeletionEntity(
+    @PrimaryKey val id: String,
+    val pubkey: String,
+)
+
+/** Sats zapped to one note, summed over its receipts. */
+data class ZapTotal(
+    val noteId: String,
+    val msats: Long,
+)
+
+/** The newest NIP-51 bookmark list (kind 10003) per author: its public [tags] as JSON, and [content]. */
+@Entity(tableName = "bookmark_lists")
+data class BookmarkListEntity(
+    @PrimaryKey val pubkey: String,
+    val createdAt: Long,
+    val tags: String,
+    val content: String,
+)
+
 /** The newest NIP-65 relay list (kind 10002) per author: relay URLs, newline-separated. */
 @Entity(tableName = "relay_lists")
 data class RelayListEntity(
@@ -173,4 +222,6 @@ data class NotificationRow(
     val actorName: String?,
     val actorPicture: String?,
     val noteContent: String?,
+    /** For zaps (kind 9735): how much, in millisats; 0 otherwise. */
+    val msats: Long = 0,
 )

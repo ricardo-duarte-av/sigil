@@ -1,14 +1,16 @@
 package pt.aguiarvieira.sigil.core.data
 
 /**
- * What the account muted (NIP-51 kind 10000, public part): people, hashtags, words and threads.
- * Private mutes other clients encrypted into the list's content aren't read yet.
+ * What the account muted (NIP-51 kind 10000): people, hashtags, words and threads, from the list's
+ * public tags and its private, encrypted ones ([PrivateMutes]) alike.
  */
 data class Mutes(
     val people: Set<String> = emptySet(),
     val hashtags: Set<String> = emptySet(),
     val words: Set<String> = emptySet(),
     val threads: Set<String> = emptySet(),
+    /** Which of the above are private (`tag:value`), so the mute list can mark them. */
+    val private: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean get() = people.isEmpty() && hashtags.isEmpty() && words.isEmpty() && threads.isEmpty()
 
@@ -30,8 +32,27 @@ data class Mutes(
     companion object {
         private val HASHTAG = Regex("""#([\p{L}\p{N}_]+)""")
 
-        /** The mutes in a kind-10000 list's tags. */
-        fun from(tags: List<List<String>>): Mutes {
+        /** The mutes in a kind-10000 list's public [tags] and its opened [hidden] ones. */
+        fun from(
+            tags: List<List<String>>,
+            hidden: List<List<String>> = emptyList(),
+        ): Mutes =
+            parse(tags + hidden).copy(
+                private =
+                    hidden
+                        .filter { it.size > 1 }
+                        .map { (name, value) ->
+                            if (name == "t" ||
+                                name == "word"
+                            ) {
+                                "$name:${value.lowercase()}"
+                            } else {
+                                "$name:$value"
+                            }
+                        }.toSet(),
+            )
+
+        private fun parse(tags: List<List<String>>): Mutes {
             fun values(name: String) =
                 tags
                     .filter { it.size > 1 && it[0] == name && it[1].isNotBlank() }

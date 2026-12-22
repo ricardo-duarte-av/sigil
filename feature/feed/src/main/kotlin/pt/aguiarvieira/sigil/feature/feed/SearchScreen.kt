@@ -45,6 +45,7 @@ import pt.aguiarvieira.sigil.core.data.search.SearchTarget
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
@@ -64,11 +65,13 @@ fun ExploreRoute(
     val searchBar = rememberSearchBarState()
     val openNote by rememberUpdatedState(onOpenNote)
     val openProfile by rememberUpdatedState(onOpenProfile)
+    val openHashtag by rememberUpdatedState(LocalOpenHashtag.current)
     LaunchedEffect(viewModel) {
         viewModel.targets.collect { target ->
             when (target) {
                 is SearchTarget.Profile -> openProfile(target.key)
                 is SearchTarget.Note -> openNote(target.id, target.author)
+                is SearchTarget.Hashtag -> openHashtag(target.tag)
             }
         }
     }

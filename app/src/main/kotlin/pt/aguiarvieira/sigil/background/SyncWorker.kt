@@ -79,6 +79,11 @@ class SyncWorker
             private const val MILLIS = 1000
             private const val ERROR_LENGTH = 120
 
+            /** Stops the periodic check (the setting is off). */
+            fun cancel(context: Context) {
+                WorkManager.getInstance(context).cancelUniqueWork(BackgroundStatus.PERIODIC_WORK)
+            }
+
             fun schedule(context: Context) {
                 val request =
                     PeriodicWorkRequestBuilder<SyncWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES)

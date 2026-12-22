@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.outlined.Schedule
@@ -196,7 +197,12 @@ private fun GroupItem(
                         color = colors.onSurfaceVariant,
                     )
                 }
-                val body = if (group.kind == NotificationKind.Reply) group.latest.content else group.latest.noteContent
+                val body =
+                    when {
+                        group.kind == NotificationKind.Reply -> group.latest.content
+                        group.kind == NotificationKind.Zap && group.latest.content.isNotBlank() -> group.latest.content
+                        else -> group.latest.noteContent
+                    }
                 if (!body.isNullOrBlank()) {
                     Text(
                         body,
@@ -223,6 +229,7 @@ private fun KindBadge(group: NotificationGroup) {
             NotificationKind.Reply -> Icons.AutoMirrored.Outlined.Reply to MaterialTheme.colorScheme.primary
             NotificationKind.Repost -> Icons.Filled.Repeat to MaterialTheme.colorScheme.tertiary
             NotificationKind.Reaction -> Icons.Filled.Favorite to MaterialTheme.colorScheme.error
+            NotificationKind.Zap -> Icons.Filled.Bolt to MaterialTheme.colorScheme.secondary
         }
     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
 }
@@ -249,6 +256,15 @@ private fun headline(group: NotificationGroup): String {
                 stringResource(R.string.notifications_reposted, first)
             } else {
                 pluralStringResource(R.plurals.notifications_reposted_many, others, first, others)
+            }
+        }
+
+        NotificationKind.Zap -> {
+            val sats = group.items.sumOf { it.sats }.toInt()
+            if (others == 0) {
+                pluralStringResource(R.plurals.notifications_zapped, sats, first, sats)
+            } else {
+                pluralStringResource(R.plurals.notifications_zapped_many, sats, first, others, sats)
             }
         }
     }

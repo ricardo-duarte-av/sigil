@@ -225,17 +225,20 @@ class DirectMessages
 
         /**
          * Keeps a subscription open on the account's inbox relays while collected, opening new
-         * messages as they arrive. Emits after each batch is opened.
+         * messages as they arrive. Emits after each batch is opened. [silent] as for [sync].
          */
         @OptIn(FlowPreview::class)
-        fun live(account: Account): Flow<Unit> =
+        fun live(
+            account: Account,
+            silent: Boolean = false,
+        ): Flow<Unit> =
             flow {
                 val me = account.key.hex
                 val since = System.currentTimeMillis() / MILLIS - BACKDATE_SECONDS
                 val filter =
                     Filter(kinds = listOf(Nip17.KIND_GIFT_WRAP), tags = mapOf("p" to listOf(me)), since = since)
                 emitAll(sync.live(inboxRelays(me), listOf(filter)).filter { it is RelayMessage.Received })
-            }.debounce(OPEN_DEBOUNCE_MS).map { open(account) }
+            }.debounce(OPEN_DEBOUNCE_MS).map { open(account, silent) }
 
         private suspend fun store(
             me: String,

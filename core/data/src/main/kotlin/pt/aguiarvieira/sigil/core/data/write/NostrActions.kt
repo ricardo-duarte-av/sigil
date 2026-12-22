@@ -5,13 +5,19 @@ import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import pt.aguiarvieira.sigil.core.data.Interests
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.NostrRefresh
+import pt.aguiarvieira.sigil.core.data.PrivateMutes
 import pt.aguiarvieira.sigil.core.data.RelayEntry
+import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_BOOKMARKS
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_DELETION
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_FOLLOWS
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_INTERESTS
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_METADATA
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_MUTE_LIST
 import pt.aguiarvieira.sigil.core.data.sync.EventIngestor.Companion.KIND_NOTE
@@ -40,6 +46,7 @@ class NostrActions
         private val dao: NostrDao,
         private val publisher: Publisher,
         private val refresh: NostrRefresh,
+        private val privateMutes: PrivateMutes,
     ) {
         /** A new note, or a reply to [replyToId] when given. [extraTags]: e.g. `imeta` for uploads. */
         suspend fun post(
@@ -62,6 +69,15 @@ class NostrActions
                     listOf("k", note.kind.toString()),
                 )
             return sign(KIND_REACTION, tags, "+")
+        }
+
+        /**
+         * NIP-09: asks relays to delete the account's own [noteId]. Publishing it also drops the note
+         * here (the deletion is ingested like any other), and keeps it from coming back.
+         */
+        suspend fun delete(noteId: String): PublishOutcome {
+            val note = dao.noteEntity(noteId) ?: error("Unknown note $noteId")
+            return sign(KIND_DELETION, listOf(listOf("e", note.id), listOf("k", note.kind.toString())), "")
         }
 
         /** NIP-18 repost of [noteId], carrying the note itself so readers needn't fetch it. */
@@ -98,38 +114,70 @@ class NostrActions
         }
 
         /** Adds [target] to the account's NIP-51 mute list (kind 10000), keeping all else in it. */
-        suspend fun mute(target: MuteTarget) = editMutes { tags -> tags + listOf(listOf(target.tag, target.value)) }
+        suspend fun mute(target: MuteTarget) =
+            editList(KIND_MUTE_LIST, muteList) { tags -> tags + listOf(listOf(target.tag, target.value)) }
 
-        suspend fun unmute(vararg targets: MuteTarget) =
-            editMutes { tags ->
-                tags.filterNot { tag -> targets.any { tag.size > 1 && tag[0] == it.tag && tag[1] == it.value } }
+        /** Removes [targets] from the mute list, public and private (encrypted) parts alike. */
+        suspend fun unmute(vararg targets: MuteTarget): PublishOutcome {
+            val matches = { tag: List<String> ->
+                targets.any { tag.size > 1 && tag[0] == it.tag && tag[1] == it.value }
             }
+            return editList(
+                KIND_MUTE_LIST,
+                muteList,
+                content = { account, content -> privateMutes.without(account, content, matches) },
+            ) { tags -> tags.filterNot(matches) }
+        }
 
-        suspend fun follow(key: PublicKey) = editFollows { tags -> tags + listOf(listOf("p", key.hex)) }
+        /** Follows or unfollows a hashtag: the NIP-51 interests list's `t` tags. */
+        suspend fun followHashtag(
+            tag: String,
+            follow: Boolean,
+        ) = editList(KIND_INTERESTS, interestList) { tags ->
+            if (follow) Interests.follow(tags, tag) else Interests.unfollow(tags, tag)
+        }
 
-        suspend fun unfollow(key: PublicKey) = editFollows { tags -> tags.filterNot { it.isPTagFor(key.hex) } }
+        /** Adds [noteId] to (or removes it from) the account's NIP-51 bookmark list (kind 10003). */
+        suspend fun bookmark(
+            noteId: String,
+            add: Boolean,
+        ) = editList(KIND_BOOKMARKS, bookmarkList) { tags ->
+            val others = tags.filterNot { it.size > 1 && it[0] == "e" && it[1] == noteId }
+            if (add) others + listOf(listOf("e", noteId)) else others
+        }
+
+        suspend fun follow(key: PublicKey) =
+            editList(KIND_FOLLOWS, followList) { tags -> tags + listOf(listOf("p", key.hex)) }
+
+        suspend fun unfollow(key: PublicKey) =
+            editList(KIND_FOLLOWS, followList) { tags -> tags.filterNot { it.isPTagFor(key.hex) } }
 
         /**
-         * Rewrites the follow list. A kind-3 event replaces the whole list, so it starts from the
-         * newest one the relays have (fetched first), keeping every tag and the content it had.
+         * Rewrites a replaceable list (follows, mutes, interests). Such an event replaces the whole
+         * list, so it starts from the newest one the relays have (fetched first), keeping every tag
+         * and the content it had (other clients keep private, encrypted entries there).
          */
-        private suspend fun editFollows(edit: (List<List<String>>) -> List<List<String>>): PublishOutcome {
+        private suspend fun editList(
+            kind: Int,
+            load: suspend (String) -> StoredList?,
+            content: suspend (Account, String) -> String = { _, same -> same },
+            edit: (List<List<String>>) -> List<List<String>>,
+        ): PublishOutcome {
             val account = accounts.account.first() ?: throw ReadOnlyAccountException()
             refresh.syncAccount(account.key)
-            val current = dao.followListNow(account.key.hex)
+            val current = load(account.key.hex)
             val tags = current?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty()
-            val edited = NoteTags.distinctTags(edit(tags))
-            return sign(KIND_FOLLOWS, edited, current?.content.orEmpty())
+            return sign(kind, NoteTags.distinctTags(edit(tags)), content(account, current?.content.orEmpty()))
         }
 
-        /** Like [editFollows]: starts from the newest list the relays have, keeps its private content. */
-        private suspend fun editMutes(edit: (List<List<String>>) -> List<List<String>>): PublishOutcome {
-            val account = accounts.account.first() ?: throw ReadOnlyAccountException()
-            refresh.syncAccount(account.key)
-            val current = dao.muteListNow(account.key.hex)
-            val tags = current?.let { EventIngestor.tagsFromJson(it.tags) }.orEmpty()
-            return sign(KIND_MUTE_LIST, NoteTags.distinctTags(edit(tags)), current?.content.orEmpty())
-        }
+        private val followList: suspend (String) -> StoredList? =
+            { me -> dao.followListNow(me)?.let { StoredList(it.tags, it.content) } }
+        private val muteList: suspend (String) -> StoredList? =
+            { me -> dao.muteListNow(me)?.let { StoredList(it.tags, it.content) } }
+        private val interestList: suspend (String) -> StoredList? =
+            { me -> dao.interestListNow(me)?.let { StoredList(it.tags, it.content) } }
+        private val bookmarkList: suspend (String) -> StoredList? =
+            { me -> dao.bookmarkListNow(me)?.let { StoredList(it.tags, it.content) } }
 
         private suspend fun sign(
             kind: Int,
@@ -153,20 +201,26 @@ class NostrActions
             return signers.signerFor(account) ?: throw ReadOnlyAccountException()
         }
 
-        private fun List<String>.isPTagFor(hex: String) = size > 1 && this[0] == "p" && this[1] == hex
-
-        private fun NoteEntity.toEvent(): Event =
-            Event(
-                id = id,
-                pubKey = pubkey,
-                createdAt = createdAt,
-                kind = kind,
-                tags = EventIngestor.tagsFromJson(tags).map { it.toTypedArray() }.toTypedArray(),
-                content = content,
-                sig = sig,
-            )
-
         private companion object {
             const val MILLIS = 1000L
         }
     }
+
+/** A cached replaceable list as an edit needs it: its tags (JSON) and its content. */
+private class StoredList(
+    val tags: String,
+    val content: String,
+)
+
+private fun List<String>.isPTagFor(hex: String) = size > 1 && this[0] == "p" && this[1] == hex
+
+private fun NoteEntity.toEvent(): Event =
+    Event(
+        id = id,
+        pubKey = pubkey,
+        createdAt = createdAt,
+        kind = kind,
+        tags = EventIngestor.tagsFromJson(tags).map { it.toTypedArray() }.toTypedArray(),
+        content = content,
+        sig = sig,
+    )
