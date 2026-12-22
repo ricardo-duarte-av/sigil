@@ -169,8 +169,11 @@ class NostrActions
             if (add) others + listOf(listOf("e", noteId)) else others
         }
 
-        suspend fun follow(key: PublicKey) =
-            editList(KIND_FOLLOWS, followList) { tags -> tags + listOf(listOf("p", key.hex)) }
+        /** Follows [keys] (one or many, as from a follow pack), skipping those already followed. */
+        suspend fun follow(vararg keys: PublicKey) =
+            editList(KIND_FOLLOWS, followList) { tags ->
+                tags + keys.filter { key -> tags.none { it.isPTagFor(key.hex) } }.map { listOf("p", it.hex) }
+            }
 
         suspend fun unfollow(key: PublicKey) =
             editList(KIND_FOLLOWS, followList) { tags -> tags.filterNot { it.isPTagFor(key.hex) } }

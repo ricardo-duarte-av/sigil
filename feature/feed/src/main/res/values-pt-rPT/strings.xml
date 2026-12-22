@@ -86,4 +86,25 @@
         <item quantity="many">%d talvez</item>
         <item quantity="other">%d talvez</item>
     </plurals>
+    <string name="packs_title">Pacotes para seguir</string>
+    <string name="packs_intro">Listas de pessoas que outros recomendam seguir em conjunto. Abra uma para seguir toda a gente nela, ou só algumas.</string>
+    <string name="packs_none">Não foram encontrados pacotes de momento. Tente mais tarde, ou encontre pessoas no Global.</string>
+    <string name="packs_not_found">Não foi possível encontrar este pacote.</string>
+    <string name="packs_by">De %1$s</string>
+    <string name="packs_all_followed">Já segue toda a gente aqui</string>
+    <string name="packs_follow">Seguir</string>
+    <string name="packs_unfollow">Deixar de seguir</string>
+    <string name="packs_read_only">Esta conta é só de leitura. Para seguir pessoas, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
+    <string name="feed_find_people">Encontrar pessoas para seguir</string>
+    <string name="explore_packs">Ver pacotes para seguir</string>
+    <plurals name="packs_people">
+        <item quantity="one">%d pessoa</item>
+        <item quantity="many">%d pessoas</item>
+        <item quantity="other">%d pessoas</item>
+    </plurals>
+    <plurals name="packs_follow_all">
+        <item quantity="one">Seguir %d pessoa</item>
+        <item quantity="many">Seguir as %d</item>
+        <item quantity="other">Seguir as %d</item>
+    </plurals>
 </resources>

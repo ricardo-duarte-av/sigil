@@ -118,6 +118,15 @@ import pt.aguiarvieira.sigil.core.nostr.NostrContent
     val d: String,
 ) : NavKey
 
+/** Follow packs to discover. */
+@Serializable data object FollowPacksKey : NavKey
+
+/** One follow pack, by its author and `d`. */
+@Serializable data class FollowPackKey(
+    val author: String,
+    val d: String,
+) : NavKey
+
 /** Where an `naddr` link to a live stream, calendar event or community leads; null for other kinds. */
 fun addressKey(
     kind: Int,

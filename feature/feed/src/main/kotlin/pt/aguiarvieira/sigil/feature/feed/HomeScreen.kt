@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -91,6 +92,7 @@ fun HomeRoute(
     onOpenRelays: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenCommunities: () -> Unit,
+    onOpenFollowPacks: () -> Unit,
     onOpenLive: (owner: String, d: String) -> Unit,
     onCompose: () -> Unit,
     onWriteArticle: () -> Unit,
@@ -167,6 +169,7 @@ fun HomeRoute(
                 onRefresh = viewModel::refresh,
                 onSelect = viewModel::select,
                 onOpenLive = { onOpenLive(it.owner, it.d) },
+                onFindPeople = onOpenFollowPacks,
                 bottomPadding = padding.calculateBottomPadding() + TOOLBAR_CLEARANCE,
                 listModifier =
                     Modifier.floatingToolbarVerticalNestedScroll(
@@ -244,6 +247,7 @@ private fun FeedPage(
     onRefresh: () -> Unit,
     onSelect: (Feed) -> Unit,
     onOpenLive: (LiveStream) -> Unit,
+    onFindPeople: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     listModifier: Modifier = Modifier,
@@ -277,7 +281,9 @@ private fun FeedPage(
             }
             val empty = if (state.feed == Feed.Reads) state.articles.isEmpty() else state.notes.isEmpty()
             if (empty) {
-                item(key = "empty") { EmptyFeed(state, onShowGlobal = { onSelect(Feed.Global) }) }
+                item(
+                    key = "empty"
+                ) { EmptyFeed(state, onShowGlobal = { onSelect(Feed.Global) }, onFindPeople = onFindPeople) }
             }
             content()
         }
@@ -350,6 +356,7 @@ private fun FeedChips(
 private fun EmptyFeed(
     state: HomeState,
     onShowGlobal: () -> Unit,
+    onFindPeople: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
@@ -368,6 +375,9 @@ private fun EmptyFeed(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                Button(onClick = onFindPeople, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.feed_find_people))
+                }
                 FilledTonalButton(onClick = onShowGlobal, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.feed_explore_global))
                 }

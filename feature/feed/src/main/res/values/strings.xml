@@ -81,4 +81,23 @@
         <item quantity="one">%d maybe</item>
         <item quantity="other">%d maybe</item>
     </plurals>
+    <string name="packs_title">Follow packs</string>
+    <string name="packs_intro">Lists of people others recommend following together. Open one to follow everyone in it, or just a few.</string>
+    <string name="packs_none">No follow packs found right now. Try again later, or find people in Global.</string>
+    <string name="packs_not_found">This follow pack couldn\'t be found.</string>
+    <string name="packs_by">By %1$s</string>
+    <string name="packs_all_followed">You\'re following everyone here</string>
+    <string name="packs_follow">Follow</string>
+    <string name="packs_unfollow">Unfollow</string>
+    <string name="packs_read_only">This account is read-only. To follow people, add this account\'s key in Settings, under Change how you sign.</string>
+    <string name="feed_find_people">Find people to follow</string>
+    <string name="explore_packs">Browse follow packs</string>
+    <plurals name="packs_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="packs_follow_all">
+        <item quantity="one">Follow %d person</item>
+        <item quantity="other">Follow all %d</item>
+    </plurals>
 </resources>

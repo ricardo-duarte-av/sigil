@@ -67,6 +67,8 @@ import pt.aguiarvieira.sigil.feature.feed.CalendarEventRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunitiesRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunityRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
+import pt.aguiarvieira.sigil.feature.feed.FollowPackRoute
+import pt.aguiarvieira.sigil.feature.feed.FollowPacksRoute
 import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.feed.LiveStreamRoute
@@ -288,6 +290,7 @@ private fun Shell(
                             onCompose = { backStack.add(ComposeKey()) },
                             onWriteArticle = { backStack.add(ArticleEditorKey()) },
                             onOpenCommunities = { backStack.add(CommunitiesKey) },
+                            onOpenFollowPacks = { backStack.add(FollowPacksKey) },
                             onOpenLive = { owner, d -> backStack.add(LiveKey(owner, d)) },
                             onReply = reply,
                             onQuote = quote,
@@ -298,7 +301,8 @@ private fun Shell(
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
                             onReply = reply,
-                            onQuote = quote
+                            onQuote = quote,
+                            onOpenFollowPacks = { backStack.add(FollowPacksKey) },
                         )
                     }
                     entry<HashtagKey>(metadata = notesList) { key ->
@@ -380,6 +384,12 @@ private fun Shell(
                             onOpenProfile = openProfile,
                             onOpenNote = openNote,
                         )
+                    }
+                    entry<FollowPacksKey> {
+                        FollowPacksRoute(onBack = back, onOpen = { backStack.add(FollowPackKey(it.author.hex, it.d)) })
+                    }
+                    entry<FollowPackKey>(metadata = detail) { key ->
+                        FollowPackRoute(author = key.author, d = key.d, onBack = back, onOpenProfile = openProfile)
                     }
                     entry<CommunitiesKey> {
                         CommunitiesRoute(onBack = back, onOpen = { backStack.add(CommunityKey(it.owner, it.d)) })

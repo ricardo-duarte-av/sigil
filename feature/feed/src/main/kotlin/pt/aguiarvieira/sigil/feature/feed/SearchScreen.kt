@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +60,7 @@ fun ExploreRoute(
     onOpenProfile: (PublicKey) -> Unit,
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
+    onOpenFollowPacks: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -109,6 +113,18 @@ fun ExploreRoute(
             when {
                 state.query.isEmpty() -> {
                     item(key = "intro") { Message(stringResource(R.string.search_intro)) }
+                    item(key = "packs") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            FilledTonalButton(onClick = onOpenFollowPacks, shapes = ButtonDefaults.shapes()) {
+                                Icon(
+                                    Icons.Outlined.Groups,
+                                    contentDescription = null,
+                                    Modifier.size(ButtonDefaults.IconSize)
+                                )
+                                Text(stringResource(R.string.explore_packs), Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
                 }
 
                 state.tab == SearchTab.People -> {
