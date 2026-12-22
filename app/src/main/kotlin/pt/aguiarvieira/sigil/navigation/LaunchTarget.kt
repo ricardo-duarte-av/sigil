@@ -100,7 +100,7 @@ sealed interface LaunchTarget {
          * `nostr:npub…`, `nprofile…`, `note…`, `nevent…`, `naddr…` (an article), a wallet to
          * connect, or a web app's link with one of those in it (njump.me/npub…, primal.net/e/…).
          */
-        private fun fromUri(uri: String): LaunchTarget? =
+        internal fun fromUri(uri: String): LaunchTarget? =
             when {
                 uri.startsWith("nostr+walletconnect:") -> WalletConnect(uri)
                 uri.startsWith("https://") || uri.startsWith("http://") -> fromWebLink(uri)
