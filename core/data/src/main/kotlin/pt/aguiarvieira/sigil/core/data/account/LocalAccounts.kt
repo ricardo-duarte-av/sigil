@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
+import pt.aguiarvieira.sigil.core.data.write.Drafts
 import pt.aguiarvieira.sigil.core.data.zap.Wallet
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -43,6 +44,7 @@ class LocalAccounts
         private val dao: NostrDao,
         private val wallet: Wallet,
         private val privateMutes: PrivateMutes,
+        private val drafts: Drafts,
     ) {
         /** A fresh key, stored and signed in. */
         suspend fun create(): PublicKey {
@@ -148,12 +150,13 @@ class LocalAccounts
             accounts.signOut()
         }
 
-        /** Opened DMs and private mutes are plaintext, and the wallet can spend: they leave with the account. */
+        /** Opened DMs, private mutes and drafts are plaintext, and the wallet can spend: all go with the account. */
         private suspend fun clearPrivateData() {
             dao.clearMessages()
             dao.clearGiftWraps()
             wallet.disconnect()
             privateMutes.clear()
+            drafts.clear()
         }
 
         /** Deletes the key from this device and signs out. Irreversible without a backup. */

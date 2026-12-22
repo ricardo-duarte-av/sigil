@@ -2,11 +2,13 @@ package pt.aguiarvieira.sigil.feature.compose
 
 import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,10 +18,14 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -30,6 +36,7 @@ import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.canSign
 import pt.aguiarvieira.sigil.core.data.media.Blossom
 import pt.aguiarvieira.sigil.core.data.media.Uploaded
+import pt.aguiarvieira.sigil.core.data.write.Drafts
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
 import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
@@ -78,8 +85,9 @@ class ComposeViewModel
         @Assisted("sharedText") sharedText: String?,
         @Assisted("sharedMedia") sharedMedia: List<String>,
         repository: NostrRepository,
-        accounts: AccountStore,
+        private val accounts: AccountStore,
         private val actions: NostrActions,
+        private val drafts: Drafts,
         private val blossom: Blossom,
     ) : ViewModel() {
         /** A quote starts as the quoted note's `nostr:` link below an empty line, cursor on top. */
@@ -111,9 +119,49 @@ class ComposeViewModel
                 ComposeState(parent, canWrite = account?.canSign == true, sending = sending, attachments = attachments)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ComposeState())
 
+        /** The text came back from a draft, so the screen can offer to discard it. */
+        var draftRestored by mutableStateOf(false)
+            private set
+
+        /** Where the draft is kept: new notes and replies have one; quotes and shares start fresh. */
+        private val keepsDraft = quote == null && sharedText == null && sharedMedia.isEmpty()
+
         init {
             // Shared photos and videos upload at once, while the sharing app's grant to read them lasts.
             if (sharedMedia.isNotEmpty()) attach(sharedMedia.map(Uri::parse))
+            if (keepsDraft) viewModelScope.launch { keepDraft() }
+        }
+
+        @OptIn(FlowPreview::class)
+        private suspend fun keepDraft() {
+            val me =
+                accounts.account
+                    .first()
+                    ?.key
+                    ?.hex ?: return
+            drafts.get(me, replyTo)?.let { saved ->
+                if (text.text.isEmpty()) {
+                    text.setTextAndPlaceCursorAtEnd(saved)
+                    draftRestored = true
+                }
+            }
+            snapshotFlow { text.text.toString() }
+                .drop(1)
+                .debounce(DRAFT_SAVE_MS)
+                .collect { if (!sending.value) drafts.save(me, replyTo, it) }
+        }
+
+        /** Empties the composer and forgets its draft. */
+        fun discardDraft() {
+            text.clearText()
+            draftRestored = false
+            viewModelScope.launch {
+                accounts.account
+                    .first()
+                    ?.key
+                    ?.hex
+                    ?.let { drafts.save(it, replyTo, "") }
+            }
         }
 
         /** Uploads [uris] to Blossom; each URL goes into the text as its upload finishes. */
@@ -215,6 +263,13 @@ class ComposeViewModel
                             actions.post(content, null, imeta + pollTags(choices), kind = KIND_POLL)
                         }.also { outcome = it }
                     }
+                if (outcome != null && keepsDraft) {
+                    accounts.account
+                        .first()
+                        ?.key
+                        ?.hex
+                        ?.let { drafts.save(it, replyTo, "") }
+                }
                 result.value =
                     outcome?.let(ComposeResult::Sent) ?: ComposeResult.NotSent(message ?: WriteMessage.Failed)
                 sending.update { false }
@@ -238,6 +293,7 @@ class ComposeViewModel
         }
 
         private companion object {
+            const val DRAFT_SAVE_MS = 600L
             const val STOP_TIMEOUT_MS = 5_000L
             const val KIND_NOTE = 1
             const val KIND_POLL = 1068

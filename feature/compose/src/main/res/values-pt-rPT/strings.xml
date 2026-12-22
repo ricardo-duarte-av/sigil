@@ -25,4 +25,5 @@
     <string name="compose_poll_option">Opção %1$d</string>
     <string name="compose_poll_add">Adicionar opção</string>
     <string name="compose_poll_multiple">Mais de uma resposta</string>
+    <string name="compose_discard_draft">Descartar rascunho</string>
 </resources>

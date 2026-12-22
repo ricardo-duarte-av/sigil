@@ -155,6 +155,8 @@ fun ComposeRoute(
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         },
                         onTogglePoll = viewModel::togglePoll,
+                        draft = viewModel.draftRestored,
+                        onDiscardDraft = viewModel::discardDraft,
                     )
                 }
             }
@@ -251,9 +253,15 @@ private fun Tools(
     canPoll: Boolean,
     onPickMedia: () -> Unit,
     onTogglePoll: () -> Unit,
+    draft: Boolean,
+    onDiscardDraft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         FilledTonalIconButton(onClick = onPickMedia, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.compose_add_media))
         }
@@ -265,6 +273,9 @@ private fun Tools(
             ) {
                 Icon(Icons.Outlined.Poll, stringResource(R.string.compose_poll))
             }
+        }
+        if (draft) {
+            TextButton(onClick = onDiscardDraft) { Text(stringResource(R.string.compose_discard_draft)) }
         }
     }
 }
