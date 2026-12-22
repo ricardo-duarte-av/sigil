@@ -40,6 +40,7 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
+import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
 import pt.aguiarvieira.sigil.feature.feed.HomeRoute
 import pt.aguiarvieira.sigil.feature.messages.ChatRoute
 import pt.aguiarvieira.sigil.feature.messages.ConversationsRoute
@@ -52,7 +53,6 @@ import pt.aguiarvieira.sigil.feature.profile.MutedRoute
 import pt.aguiarvieira.sigil.feature.profile.ProfileRoute
 import pt.aguiarvieira.sigil.feature.relays.RelaysRoute
 import pt.aguiarvieira.sigil.feature.thread.ThreadRoute
-import pt.aguiarvieira.sigil.home.PlaceholderScreen
 
 /**
  * The signed-in app: a short navigation bar on phones and a navigation rail on wider windows (the
@@ -183,12 +183,23 @@ private fun Shell(
                             onOpenNote = openNote,
                             onOpenProfile = openProfile,
                             onOpenRelays = { backStack.add(RelaysKey) },
+                            onOpenSearch = {
+                                backStack.clear()
+                                backStack.add(ExploreKey)
+                            },
                             onCompose = { backStack.add(ComposeKey()) },
                             onReply = reply,
                             onQuote = quote,
                         )
                     }
-                    entry<ExploreKey> { PlaceholderScreen(TopLevel.Explore) }
+                    entry<ExploreKey> {
+                        ExploreRoute(
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote
+                        )
+                    }
                     entry<MessagesKey> {
                         ConversationsRoute(
                             onOpenChat = { backStack.add(ChatKey(it)) },

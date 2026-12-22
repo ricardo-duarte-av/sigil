@@ -21,4 +21,12 @@ object DefaultRelays {
             "wss://nos.lol",
             "wss://relay.primal.net",
         ).map(RelayUrl::of)
+
+    /** NIP-50 search relays: full-text search over profiles and notes. */
+    val search: List<RelayUrl> =
+        listOf(
+            "wss://search.nos.today",
+            "wss://relay.ditto.pub",
+            "wss://nostr.wine",
+        ).map(RelayUrl::of)
 }

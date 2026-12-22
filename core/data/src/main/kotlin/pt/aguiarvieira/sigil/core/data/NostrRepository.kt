@@ -76,6 +76,27 @@ class NostrRepository
             limit: Int,
         ): Flow<List<Note>> = dao.byAuthor(author.hex, limit).map { rows -> rows.mapNotNull { it.toNote() } }
 
+        /** The cached notes among [ids], newest first, mutes applied. */
+        fun notes(ids: List<String>): Flow<List<Note>> =
+            if (ids.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                dao.notesByIds(ids).map { rows -> rows.mapNotNull { it.toNote() } }.unmuted()
+            }
+
+        /** Cached profiles matching [query] by name or NIP-05. */
+        fun searchProfiles(
+            query: String,
+            limit: Int,
+        ): Flow<List<Profile>> {
+            val escaped = query.trim().replace("%", "").replace("_", "")
+            return if (escaped.length < 2) {
+                flowOf(emptyList())
+            } else {
+                dao.searchProfiles("%$escaped%", limit).map { rows -> rows.mapNotNull { it.toProfile() } }
+            }
+        }
+
         /** One note, or null until it has arrived. */
         fun note(id: String): Flow<Note?> = dao.note(id).map { it?.toNote() }
 

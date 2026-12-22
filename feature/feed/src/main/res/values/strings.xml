@@ -11,4 +11,9 @@
     <string name="feed_follows_nobody_title">You\'re not following anyone yet</string>
     <string name="feed_follows_nobody">Find people in Global: tap a name to open their profile, then Follow. Their notes will show up here.</string>
     <string name="feed_explore_global">Explore Global</string>
+    <string name="search_hint">Search people and notes</string>
+    <string name="search_intro">Find people by name or Nostr address, notes by their words, or #hashtags. Paste an npub or a note link to open it.</string>
+    <string name="search_people">People</string>
+    <string name="search_notes">Notes</string>
+    <string name="search_nothing">Nothing found for “%1$s”.</string>
 </resources>

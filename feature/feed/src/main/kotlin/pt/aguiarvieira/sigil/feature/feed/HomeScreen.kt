@@ -42,7 +42,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
@@ -72,6 +70,7 @@ fun HomeRoute(
     onOpenNote: (String, PublicKey?) -> Unit,
     onOpenProfile: (PublicKey) -> Unit,
     onOpenRelays: () -> Unit,
+    onOpenSearch: () -> Unit,
     onCompose: () -> Unit,
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
@@ -83,7 +82,6 @@ fun HomeRoute(
     var toolbarExpanded by rememberSaveable { mutableStateOf(true) }
     val listState = rememberLazyListState()
     val pullState = rememberPullToRefreshState()
-    val scope = rememberCoroutineScope()
     val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
 
     val nearEnd by remember {
@@ -172,7 +170,7 @@ fun HomeRoute(
                         .padding(bottom = padding.calculateBottomPadding(), end = 16.dp)
                         .offset(y = -FloatingToolbarDefaults.ScreenOffset),
             ) {
-                IconButton(onClick = { scope.launch { listState.animateScrollToItem(0) } }) {
+                IconButton(onClick = onOpenSearch) {
                     Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.action_search))
                 }
                 IconButton(onClick = onOpenRelays) {

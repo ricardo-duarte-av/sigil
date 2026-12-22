@@ -151,6 +151,22 @@ interface NostrDao {
     @Query("$NOTE_ROW WHERE n.id = :id")
     fun note(id: String): Flow<NoteRow?>
 
+    @Query("$NOTE_ROW WHERE n.id IN (:ids) ORDER BY n.createdAt DESC")
+    fun notesByIds(ids: List<String>): Flow<List<NoteRow>>
+
+    /** Cached profiles whose names or NIP-05 contain [query] (already `%`-wrapped). */
+    @Query(
+        """
+        SELECT * FROM profiles
+        WHERE name LIKE :query OR displayName LIKE :query OR nip05 LIKE :query
+        ORDER BY (displayName LIKE :query OR name LIKE :query) DESC, createdAt DESC LIMIT :limit
+        """,
+    )
+    fun searchProfiles(
+        query: String,
+        limit: Int,
+    ): Flow<List<ProfileEntity>>
+
     /** A thread: its root and every note that names it as root or replies to it, oldest first. */
     @Query("$NOTE_ROW WHERE n.id = :rootId OR n.rootId = :rootId OR n.replyToId = :rootId ORDER BY n.createdAt ASC")
     fun thread(rootId: String): Flow<List<NoteRow>>
