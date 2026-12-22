@@ -66,6 +66,8 @@ import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.CalendarEventRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunitiesRoute
 import pt.aguiarvieira.sigil.feature.feed.CommunityRoute
+import pt.aguiarvieira.sigil.feature.feed.CustomFeedRoute
+import pt.aguiarvieira.sigil.feature.feed.CustomFeedsRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
 import pt.aguiarvieira.sigil.feature.feed.FollowPackRoute
 import pt.aguiarvieira.sigil.feature.feed.FollowPacksRoute
@@ -303,6 +305,7 @@ private fun Shell(
                             onReply = reply,
                             onQuote = quote,
                             onOpenFollowPacks = { backStack.add(FollowPacksKey) },
+                            onOpenFeeds = { backStack.add(CustomFeedsKey) },
                         )
                     }
                     entry<HashtagKey>(metadata = notesList) { key ->
@@ -383,6 +386,20 @@ private fun Shell(
                             onBack = back,
                             onOpenProfile = openProfile,
                             onOpenNote = openNote,
+                        )
+                    }
+                    entry<CustomFeedsKey> {
+                        CustomFeedsRoute(onBack = back, onOpen = { backStack.add(CustomFeedKey(it.key.hex, it.d)) })
+                    }
+                    entry<CustomFeedKey>(metadata = notesList) { key ->
+                        CustomFeedRoute(
+                            providerKey = key.provider,
+                            d = key.d,
+                            onBack = back,
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                            onReply = reply,
+                            onQuote = quote,
                         )
                     }
                     entry<FollowPacksKey> {

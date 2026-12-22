@@ -107,4 +107,17 @@
         <item quantity="many">Seguir as %d</item>
         <item quantity="other">Seguir as %d</item>
     </plurals>
+    <string name="feeds_title">Feeds personalizados</string>
+    <string name="feeds_intro">Feeds montados por serviços no Nostr (NIP-90): tendências, temas ou escolhas para si. Abrir um envia ao serviço um pedido assinado.</string>
+    <string name="feeds_none">Não foram encontrados serviços de feeds de momento. Tente mais tarde.</string>
+    <string name="feeds_personal">Para si</string>
+    <string name="feeds_refresh">Atualizar</string>
+    <string name="feeds_asking">A pedir um feed ao serviço…</string>
+    <string name="feeds_empty">O serviço enviou um feed vazio.</string>
+    <string name="feeds_read_only">Esta conta é só de leitura. Pedir um feed precisa de uma assinatura: adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
+    <string name="feeds_payment">Este serviço quer ser pago pelo feed. O Sigil não paga feeds.</string>
+    <string name="feeds_no_answer">O serviço não respondeu. Tente mais tarde.</string>
+    <string name="feeds_failed">O serviço não conseguiu criar um feed.</string>
+    <string name="feeds_failed_reason">O serviço não conseguiu criar um feed: %1$s</string>
+    <string name="explore_feeds">Ver feeds personalizados</string>
 </resources>

@@ -100,4 +100,17 @@
         <item quantity="one">Follow %d person</item>
         <item quantity="other">Follow all %d</item>
     </plurals>
+    <string name="feeds_title">Custom feeds</string>
+    <string name="feeds_intro">Feeds put together by services on Nostr (NIP-90): trending, topics, or picks for you. Opening one sends the service a signed request.</string>
+    <string name="feeds_none">No feed services found right now. Try again later.</string>
+    <string name="feeds_personal">For you</string>
+    <string name="feeds_refresh">Refresh</string>
+    <string name="feeds_asking">Asking the service for a feed…</string>
+    <string name="feeds_empty">The service sent an empty feed.</string>
+    <string name="feeds_read_only">This account is read-only. Asking for a feed needs a signature: add this account\'s key in Settings, under Change how you sign.</string>
+    <string name="feeds_payment">This service wants to be paid for its feed. Sigil doesn\'t pay for feeds.</string>
+    <string name="feeds_no_answer">The service didn\'t answer. Try again later.</string>
+    <string name="feeds_failed">The service couldn\'t make a feed.</string>
+    <string name="feeds_failed_reason">The service couldn\'t make a feed: %1$s</string>
+    <string name="explore_feeds">Browse custom feeds</string>
 </resources>

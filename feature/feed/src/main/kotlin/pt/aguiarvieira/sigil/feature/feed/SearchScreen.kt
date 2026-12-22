@@ -2,6 +2,7 @@ package pt.aguiarvieira.sigil.feature.feed
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AppBarWithSearch
@@ -61,6 +63,7 @@ fun ExploreRoute(
     onReply: (Note) -> Unit,
     onQuote: (Note) -> Unit,
     onOpenFollowPacks: () -> Unit,
+    onOpenFeeds: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -113,18 +116,7 @@ fun ExploreRoute(
             when {
                 state.query.isEmpty() -> {
                     item(key = "intro") { Message(stringResource(R.string.search_intro)) }
-                    item(key = "packs") {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            FilledTonalButton(onClick = onOpenFollowPacks, shapes = ButtonDefaults.shapes()) {
-                                Icon(
-                                    Icons.Outlined.Groups,
-                                    contentDescription = null,
-                                    Modifier.size(ButtonDefaults.IconSize)
-                                )
-                                Text(stringResource(R.string.explore_packs), Modifier.padding(start = 8.dp))
-                            }
-                        }
-                    }
+                    item(key = "discover") { Discover(onOpenFollowPacks, onOpenFeeds) }
                 }
 
                 state.tab == SearchTab.People -> {
@@ -222,4 +214,27 @@ private fun Message(text: String) {
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
     )
+}
+
+/** Ways to find more than search does: follow packs and custom feeds. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Discover(
+    onOpenFollowPacks: () -> Unit,
+    onOpenFeeds: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledTonalButton(onClick = onOpenFollowPacks, shapes = ButtonDefaults.shapes()) {
+            Icon(Icons.Outlined.Groups, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Text(stringResource(R.string.explore_packs), Modifier.padding(start = 8.dp))
+        }
+        FilledTonalButton(onClick = onOpenFeeds, shapes = ButtonDefaults.shapes()) {
+            Icon(Icons.Outlined.DynamicFeed, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+            Text(stringResource(R.string.explore_feeds), Modifier.padding(start = 8.dp))
+        }
+    }
 }

@@ -4,6 +4,7 @@ import pt.aguiarvieira.sigil.core.data.calendar.CalendarEvents
 import pt.aguiarvieira.sigil.core.data.communities.Communities
 import pt.aguiarvieira.sigil.core.data.di.DataModule
 import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.feeds.CustomFeeds
 import pt.aguiarvieira.sigil.core.data.groups.Groups
 import pt.aguiarvieira.sigil.core.data.lists.PeopleLists
 import pt.aguiarvieira.sigil.core.data.live.LiveChat
@@ -43,6 +44,7 @@ object SignerPermissions {
             LiveChat.KIND_CHAT,
             UserStatuses.KIND,
             CalendarEvents.KIND_RSVP,
+            CustomFeeds.KIND_REQUEST,
             Reports.KIND,
             NostrContent.KIND_ARTICLE,
             Communities.KIND_COMMENT,

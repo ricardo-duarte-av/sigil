@@ -127,6 +127,15 @@ import pt.aguiarvieira.sigil.core.nostr.NostrContent
     val d: String,
 ) : NavKey
 
+/** Custom feed services (NIP-90) to pick from. */
+@Serializable data object CustomFeedsKey : NavKey
+
+/** One custom feed, by its service's key and announcement `d`. */
+@Serializable data class CustomFeedKey(
+    val provider: String,
+    val d: String,
+) : NavKey
+
 /** Where an `naddr` link to a live stream, calendar event or community leads; null for other kinds. */
 fun addressKey(
     kind: Int,
