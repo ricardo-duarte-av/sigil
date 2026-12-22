@@ -8,11 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -113,6 +115,8 @@ fun EditProfileRoute(
     val pickBanner = { banners.launch(imagesOnly) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        // Include the keyboard so the focused field scrolls above it and Save rides on top of it.
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.edit_profile_title)) },
@@ -152,8 +156,8 @@ fun EditProfileRoute(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
