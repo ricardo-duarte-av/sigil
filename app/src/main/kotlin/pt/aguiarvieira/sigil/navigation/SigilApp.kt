@@ -53,11 +53,13 @@ import pt.aguiarvieira.sigil.R
 import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
 import pt.aguiarvieira.sigil.core.ui.LocalOpenHashtag
 import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.ZapSheet
 import pt.aguiarvieira.sigil.core.ui.ZapTarget
+import pt.aguiarvieira.sigil.feature.articles.ArticleRoute
 import pt.aguiarvieira.sigil.feature.compose.ComposeRoute
 import pt.aguiarvieira.sigil.feature.feed.ExploreRoute
 import pt.aguiarvieira.sigil.feature.feed.HashtagRoute
@@ -118,6 +120,11 @@ fun SigilApp(
         if (backStack.lastOrNull() != key) backStack.add(key)
     }
 
+    val openArticle: (PublicKey, String) -> Unit = { author, d ->
+        val key = ArticleKey(author.hex, d)
+        if (backStack.lastOrNull() != key) backStack.add(key)
+    }
+
     var zapTarget by remember { mutableStateOf<ZapTarget?>(null) }
     val openZap: (ZapTarget) -> Unit = { zapTarget = it }
 
@@ -125,6 +132,7 @@ fun SigilApp(
         LocalSnackbar provides snackbar,
         LocalOpenHashtag provides openHashtag,
         LocalOpenZap provides openZap,
+        LocalOpenArticle provides openArticle,
     ) {
         Box(modifier) {
             Shell(backStack, current, account, Routes(openNote, openProfile, back, reply, quote, notify))
@@ -329,6 +337,15 @@ private fun Shell(
                             onOpenSettings = { backStack.add(SettingsKey()) },
                         )
                     }
+                    entry<ArticleKey>(metadata = detail) { key ->
+                        ArticleRoute(
+                            author = key.author,
+                            d = key.d,
+                            onBack = back,
+                            onOpenNote = openNote,
+                            onOpenProfile = openProfile,
+                        )
+                    }
                     entry<NoteKey>(metadata = detail) { key ->
                         ThreadRoute(
                             noteId = key.id,
@@ -434,6 +451,10 @@ private fun NavBackStack<NavKey>.open(target: LaunchTarget) {
 
         is LaunchTarget.WalletConnect -> {
             add(SettingsKey(walletUri = target.uri))
+        }
+
+        is LaunchTarget.Article -> {
+            add(ArticleKey(target.pubkey, target.d))
         }
     }
 }

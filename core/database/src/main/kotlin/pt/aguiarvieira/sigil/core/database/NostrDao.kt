@@ -80,6 +80,41 @@ interface NostrDao {
         write: String,
     )
 
+    /** Keeps [article] unless a newer version of the same address is already stored. */
+    @Query(
+        """
+        INSERT INTO articles (address, id, pubkey, d, createdAt, publishedAt, title, summary, image, content, hashtags)
+        VALUES (:address, :id, :pubkey, :d, :createdAt, :publishedAt, :title, :summary, :image, :content, :hashtags)
+        ON CONFLICT(address) DO UPDATE SET id = excluded.id, createdAt = excluded.createdAt,
+        publishedAt = excluded.publishedAt, title = excluded.title, summary = excluded.summary,
+        image = excluded.image, content = excluded.content, hashtags = excluded.hashtags
+        WHERE excluded.createdAt > articles.createdAt
+        """,
+    )
+    suspend fun upsertArticleIfNewer(
+        address: String,
+        id: String,
+        pubkey: String,
+        d: String,
+        createdAt: Long,
+        publishedAt: Long,
+        title: String?,
+        summary: String?,
+        image: String?,
+        content: String,
+        hashtags: String,
+    )
+
+    /** Articles by [authors], newest first. */
+    @Query("SELECT * FROM articles WHERE pubkey IN (:authors) ORDER BY publishedAt DESC LIMIT :limit")
+    fun articles(
+        authors: List<String>,
+        limit: Int,
+    ): Flow<List<ArticleEntity>>
+
+    @Query("SELECT * FROM articles WHERE address = :address")
+    fun article(address: String): Flow<ArticleEntity?>
+
     @Query("SELECT * FROM profiles WHERE pubkey = :pubkey")
     fun profile(pubkey: String): Flow<ProfileEntity?>
 

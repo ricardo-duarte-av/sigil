@@ -55,4 +55,9 @@
     <string name="reaction_other">Or type any emoji</string>
     <string name="reaction_send">React</string>
     <string name="action_react">React with an emoji</string>
+    <plurals name="article_minutes">
+        <item quantity="one">%d min read</item>
+        <item quantity="other">%d min read</item>
+    </plurals>
+    <string name="article_label">Article</string>
 </resources>

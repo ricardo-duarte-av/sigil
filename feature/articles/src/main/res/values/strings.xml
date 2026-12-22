@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="article_back">Back</string>
+    <string name="article_not_found">This article couldn\'t be found on the relays.</string>
+    <string name="article_share">Copy link</string>
+    <string name="article_copied">Link copied</string>
+</resources>

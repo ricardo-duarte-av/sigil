@@ -25,4 +25,6 @@
     <string name="hashtag_read_only">Esta conta é só de leitura. Para seguir hashtags, adicione a chave desta conta nas Definições, em Mudar a forma de assinar.</string>
     <string name="hashtag_queued">Nenhum relay respondeu. A alteração ficou em fila e será reenviada.</string>
     <string name="hashtag_failed">Não foi possível assinar: o assinante recusou ou não respondeu.</string>
+    <string name="feed_reads">Leituras</string>
+    <string name="feed_empty_reads">Ainda não há artigos de quem segue. As publicações longas (NIP-23) aparecem aqui.</string>
 </resources>

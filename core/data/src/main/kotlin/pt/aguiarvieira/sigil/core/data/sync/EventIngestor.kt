@@ -17,6 +17,7 @@ import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.database.NoteEntity
 import pt.aguiarvieira.sigil.core.database.ReactionEntity
 import pt.aguiarvieira.sigil.core.nostr.MachinePayload
+import pt.aguiarvieira.sigil.core.nostr.NostrContent
 import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -112,6 +113,10 @@ class EventIngestor
                         )?.let { dao.insertZap(it) }
                 }
 
+                NostrContent.KIND_ARTICLE -> {
+                    ingestArticle(event)
+                }
+
                 KIND_DELETION -> {
                     // NIP-09: an author retracts their own events; a deletion can't touch anyone else's.
                     val ids = Nip10.tagValues(event.tags, "e").filter(::isHexKey).distinct()
@@ -126,6 +131,30 @@ class EventIngestor
 
                 else -> {}
             }
+        }
+
+        /** NIP-23: the newest version per author and `d` tag. */
+        private suspend fun ingestArticle(event: Event) {
+            val tags = event.tags.filter { it.size > 1 }.groupBy({ it[0] }, { it[1] })
+            val d = tags["d"]?.firstOrNull() ?: return
+            dao.upsertArticleIfNewer(
+                address = "${event.pubKey}:$d",
+                id = event.id,
+                pubkey = event.pubKey,
+                d = d,
+                createdAt = event.createdAt,
+                publishedAt = tags["published_at"]?.firstOrNull()?.toLongOrNull() ?: event.createdAt,
+                title = tags["title"]?.firstOrNull(),
+                summary = tags["summary"]?.firstOrNull(),
+                image = tags["image"]?.firstOrNull(),
+                content = event.content,
+                hashtags =
+                    tags["t"]
+                        .orEmpty()
+                        .map { it.lowercase() }
+                        .distinct()
+                        .joinToString("\n"),
+            )
         }
 
         private suspend fun ingestProfile(event: Event) {

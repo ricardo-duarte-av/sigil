@@ -65,3 +65,9 @@ import kotlinx.serialization.Serializable
 
 /** Changing how the signed-in account signs (or adding a key to a read-only one). */
 @Serializable data object ChangeSignerKey : NavKey
+
+/** A NIP-23 article, by its author (hex) and `d` tag. */
+@Serializable data class ArticleKey(
+    val author: String,
+    val d: String,
+) : NavKey

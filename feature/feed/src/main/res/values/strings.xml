@@ -25,4 +25,6 @@
     <string name="hashtag_read_only">This account is read-only. To follow hashtags, add this account\'s key in Settings, under Change how you sign.</string>
     <string name="hashtag_queued">No relay answered. The change is queued and will be retried.</string>
     <string name="hashtag_failed">Couldn\'t sign: the signer refused or didn\'t answer.</string>
+    <string name="feed_reads">Reads</string>
+    <string name="feed_empty_reads">No articles from the people you follow yet. Long-form posts (NIP-23) show up here.</string>
 </resources>

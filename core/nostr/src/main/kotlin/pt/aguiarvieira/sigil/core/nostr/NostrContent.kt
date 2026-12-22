@@ -1,6 +1,7 @@
 package pt.aguiarvieira.sigil.core.nostr
 
 import com.vitorpamplona.quartz.nip19Bech32.Nip19Parser
+import com.vitorpamplona.quartz.nip19Bech32.entities.NAddress
 import com.vitorpamplona.quartz.nip19Bech32.entities.NEvent
 import com.vitorpamplona.quartz.nip19Bech32.entities.NNote
 import com.vitorpamplona.quartz.nip19Bech32.entities.NProfile
@@ -44,13 +45,23 @@ sealed interface ContentPart {
         val author: PublicKey?,
         val raw: String,
     ) : ContentPart
+
+    /** NIP-21/27 `nostr:naddr…` naming a NIP-23 long-form article. */
+    data class Article(
+        val author: PublicKey,
+        val d: String,
+        val raw: String,
+    ) : ContentPart
 }
 
 /** Splits note content into text, links, images, hashtags, mentions and quotes (NIP-21, NIP-27). */
 object NostrContent {
+    /** NIP-23 long-form content. */
+    const val KIND_ARTICLE = 30023
     private val TOKEN =
         Regex(
-            """(nostr:(?:npub1|nprofile1|note1|nevent1)[02-9ac-hj-np-z]+)|(https?://[^\s<>"]+[^\s<>".,;:!?)\]'])""" +
+            """(nostr:(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+)""" +
+                """|(https?://[^\s<>"]+[^\s<>".,;:!?)\]'])""" +
                 // The same hashtags NoteTags tags: not inside a word, a URL fragment or an HTML entity.
                 """|((?<![\p{L}\p{N}_&/#])#[\p{L}\p{N}_]{1,64})""",
             RegexOption.IGNORE_CASE,
@@ -85,11 +96,32 @@ object NostrContent {
         if (!raw.startsWith("nostr:", ignoreCase = true)) return web(raw, media[raw])
         val entity = runCatching { Nip19Parser.uriToRoute(raw)?.entity }.getOrNull()
         return when (entity) {
-            is NPub -> PublicKey.parse(entity.hex)?.let { ContentPart.Mention(it, raw) }
-            is NProfile -> PublicKey.parse(entity.hex)?.let { ContentPart.Mention(it, raw) }
-            is NNote -> ContentPart.Quote(entity.hex, null, raw)
-            is NEvent -> ContentPart.Quote(entity.hex, entity.author?.let(PublicKey::parse), raw)
-            else -> null
+            is NPub -> {
+                PublicKey.parse(entity.hex)?.let { ContentPart.Mention(it, raw) }
+            }
+
+            is NProfile -> {
+                PublicKey.parse(entity.hex)?.let { ContentPart.Mention(it, raw) }
+            }
+
+            is NNote -> {
+                ContentPart.Quote(entity.hex, null, raw)
+            }
+
+            is NEvent -> {
+                ContentPart.Quote(entity.hex, entity.author?.let(PublicKey::parse), raw)
+            }
+
+            is NAddress -> {
+                PublicKey
+                    .parse(entity.author)
+                    ?.takeIf { entity.kind == KIND_ARTICLE }
+                    ?.let { ContentPart.Article(it, entity.dTag, raw) }
+            }
+
+            else -> {
+                null
+            }
         } ?: ContentPart.Text(raw)
     }
 

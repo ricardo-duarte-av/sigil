@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import pt.aguiarvieira.sigil.core.ui.ArticleCard
+import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
@@ -87,6 +89,7 @@ fun HomeRoute(
     val listState = rememberLazyListState()
     val pullState = rememberPullToRefreshState()
     val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
+    val openArticle = LocalOpenArticle.current
 
     val nearEnd by remember {
         derivedStateOf {
@@ -146,8 +149,12 @@ fun HomeRoute(
                 if (state.hashtags.isNotEmpty()) {
                     item(key = "hashtags") { HashtagChips(state.hashtags, state.feed, viewModel::select) }
                 }
-                if (state.notes.isEmpty()) {
+                val empty = if (state.feed == Feed.Reads) state.articles.isEmpty() else state.notes.isEmpty()
+                if (empty) {
                     item(key = "empty") { EmptyFeed(state, onShowGlobal = { viewModel.select(Feed.Global) }) }
+                }
+                items(state.articles, key = { "article:${it.author.hex}:${it.d}" }, contentType = { "article" }) {
+                    ArticleCard(it, onOpen = { openArticle(it.author, it.d) }, modifier = Modifier.animateItem())
                 }
                 items(state.notes, key = { it.id }, contentType = { if (it.isRepost) "repost" else "note" }) { note ->
                     NoteCard(
@@ -193,12 +200,13 @@ private fun Feed.label(): String =
     when (this) {
         Feed.Following -> stringResource(R.string.feed_following)
         Feed.Global -> stringResource(R.string.feed_global)
+        Feed.Reads -> stringResource(R.string.feed_reads)
         is Feed.Hashtag -> "#$tag"
     }
 
-private val SWITCHER = listOf(Feed.Following, Feed.Global)
+private val SWITCHER = listOf(Feed.Following, Feed.Reads, Feed.Global)
 
-/** Following / Global as a connected button group: the checked one takes the round shape. */
+/** Following / Reads / Global as a connected button group: the checked one takes the round shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FeedSwitcher(
@@ -290,6 +298,7 @@ private fun EmptyFeed(
                 when (val feed = state.feed) {
                     Feed.Following -> stringResource(R.string.feed_empty_following)
                     Feed.Global -> stringResource(R.string.feed_empty_global)
+                    Feed.Reads -> stringResource(R.string.feed_empty_reads)
                     is Feed.Hashtag -> stringResource(R.string.hashtag_empty, feed.tag)
                 }
             Text(

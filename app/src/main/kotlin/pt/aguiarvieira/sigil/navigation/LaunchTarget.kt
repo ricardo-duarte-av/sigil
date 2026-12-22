@@ -30,6 +30,12 @@ sealed interface LaunchTarget {
         val pubkey: String,
     ) : LaunchTarget
 
+    /** A NIP-23 article, from a `nostr:naddr…` link. */
+    data class Article(
+        val pubkey: String,
+        val d: String,
+    ) : LaunchTarget
+
     companion object {
         private const val EXTRA_OPEN = "pt.aguiarvieira.sigil.OPEN"
         private const val EXTRA_ARG = "pt.aguiarvieira.sigil.ARG"
@@ -47,6 +53,7 @@ sealed interface LaunchTarget {
                     is Note -> "note" to target.id
                     is Profile -> "profile" to target.pubkey
                     is WalletConnect -> "wallet" to target.uri
+                    is Article -> "article" to "${target.pubkey}:${target.d}"
                 }
             return Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -64,11 +71,12 @@ sealed interface LaunchTarget {
                 "note" -> arg?.let { Note(it, null) }
                 "profile" -> arg?.let(::Profile)
                 "wallet" -> arg?.let(::WalletConnect)
+                "article" -> arg?.split(":", limit = 2)?.takeIf { it.size == 2 }?.let { Article(it[0], it[1]) }
                 else -> intent.dataString?.let(::fromUri)
             }
         }
 
-        /** `nostr:npub…`, `nostr:nprofile…`, `nostr:note…`, `nostr:nevent…`, or a wallet to connect. */
+        /** `nostr:npub…`, `nprofile…`, `note…`, `nevent…`, `naddr…` (an article), or a wallet to connect. */
         private fun fromUri(uri: String): LaunchTarget? =
             if (uri.startsWith("nostr+walletconnect:")) WalletConnect(uri) else fromNostrUri(uri)
 
@@ -76,6 +84,7 @@ sealed interface LaunchTarget {
             when (val part = NostrContent.parse(uri.trim()).singleOrNull()) {
                 is ContentPart.Mention -> Profile(part.key.hex)
                 is ContentPart.Quote -> Note(part.noteId, part.author?.hex)
+                is ContentPart.Article -> Article(part.author.hex, part.d)
                 else -> null
             }
     }

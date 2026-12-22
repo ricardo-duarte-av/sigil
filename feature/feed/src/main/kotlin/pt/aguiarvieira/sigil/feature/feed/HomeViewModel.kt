@@ -26,6 +26,8 @@ import pt.aguiarvieira.sigil.core.data.NostrRefresh
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
+import pt.aguiarvieira.sigil.core.data.article.Article
+import pt.aguiarvieira.sigil.core.data.article.Articles
 import javax.inject.Inject
 
 /** What Home shows: people the account follows, the starter relays' Global, or a followed hashtag. */
@@ -33,6 +35,9 @@ sealed interface Feed {
     data object Following : Feed
 
     data object Global : Feed
+
+    /** NIP-23 long-form articles by the people followed. */
+    data object Reads : Feed
 
     data class Hashtag(
         val tag: String,
@@ -44,6 +49,8 @@ data class HomeState(
     /** The account's followed hashtags, each a chip of its own. */
     val hashtags: List<String> = emptyList(),
     val notes: List<Note> = emptyList(),
+    /** The Reads feed. */
+    val articles: List<Article> = emptyList(),
     val refreshing: Boolean = false,
     /** True until the first refresh of this feed has finished, so empty means "nothing yet". */
     val loading: Boolean = true,
@@ -59,6 +66,7 @@ class HomeViewModel
         accounts: AccountStore,
         private val repository: NostrRepository,
         private val refresh: NostrRefresh,
+        private val articles: Articles,
     ) : ViewModel() {
         private val account = accounts.account.map { it?.key }.distinctUntilChanged()
         private val feed = MutableStateFlow<Feed>(Feed.Following)
@@ -76,10 +84,17 @@ class HomeViewModel
                     when {
                         feed is Feed.Hashtag -> repository.hashtagFeed(feed.tag, limit)
                         feed == Feed.Global -> repository.globalFeed(limit)
+                        feed == Feed.Reads -> flowOf(emptyList())
                         key != null -> repository.homeFeed(key, limit)
                         else -> flowOf(emptyList())
                     }
                 }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+        private val reads =
+            combine(account, feed, limit) { key, feed, limit -> Triple(key, feed, limit) }
+                .flatMapLatest { (key, feed, limit) ->
+                    if (feed == Feed.Reads && key != null) articles.feed(key, limit) else flowOf(emptyList())
+                }
 
         private val hashtags =
             repository.followedHashtags.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
@@ -98,7 +113,8 @@ class HomeViewModel
                     loading = !refreshed,
                     followsNobody = feed == Feed.Following && refreshed && follows == 0,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeState())
+            }.combine(reads) { state, reads -> state.copy(articles = reads) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeState())
 
         init {
             refresh()
@@ -162,6 +178,10 @@ class HomeViewModel
                         is Feed.Hashtag -> {
                             refresh.syncHashtag(target.tag)
                         }
+
+                        Feed.Reads -> {
+                            account.first()?.let { articles.syncFeed(it) }
+                        }
                     }
                 } finally {
                     status.update { it.copy(refreshing = false, refreshed = it.refreshed + target) }
@@ -171,7 +191,8 @@ class HomeViewModel
 
         /** The list is near its end: show more of what the cache holds. */
         fun loadMore() {
-            if (state.value.notes.size >= limit.value) limit.update { it + PAGE }
+            val shown = with(state.value) { if (feed == Feed.Reads) articles.size else notes.size }
+            if (shown >= limit.value) limit.update { it + PAGE }
         }
 
         private companion object {

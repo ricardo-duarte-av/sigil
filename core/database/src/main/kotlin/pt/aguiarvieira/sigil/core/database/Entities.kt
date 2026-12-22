@@ -241,3 +241,22 @@ data class NotificationRow(
     /** For zaps (kind 9735): how much, in millisats; 0 otherwise. */
     val msats: Long = 0,
 )
+
+/** A NIP-23 long-form article: the newest version per author and `d` tag. */
+@Entity(tableName = "articles", indices = [Index("pubkey", "publishedAt")])
+data class ArticleEntity(
+    @PrimaryKey val address: String,
+    val id: String,
+    val pubkey: String,
+    val d: String,
+    val createdAt: Long,
+    /** When it was first published (its `published_at`), else [createdAt]. */
+    val publishedAt: Long,
+    val title: String?,
+    val summary: String?,
+    val image: String?,
+    /** Markdown. */
+    val content: String,
+    /** Its `t` tags, one per line. */
+    val hashtags: String,
+)

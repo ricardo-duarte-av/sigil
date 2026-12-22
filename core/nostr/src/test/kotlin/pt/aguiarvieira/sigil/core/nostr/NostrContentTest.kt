@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.nostr
 
+import com.vitorpamplona.quartz.nip19Bech32.entities.NAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +25,20 @@ class NostrContentTest {
     @Test
     fun `a broken nostr uri stays text`() {
         assertEquals(listOf(ContentPart.Text("hi nostr:npub1qqqq there")), NostrContent.parse("hi nostr:npub1qqqq there"))
+    }
+
+    @Test
+    fun `an naddr to an article is an article part`() {
+        val author = "c".repeat(64)
+        val naddr = NAddress.create(NostrContent.KIND_ARTICLE, author, "my-post", emptyList())
+        val part = NostrContent.parse("read nostr:$naddr").last()
+        assertEquals(ContentPart.Article(PublicKey.parse(author)!!, "my-post", "nostr:$naddr"), part)
+    }
+
+    @Test
+    fun `an naddr to something else stays text`() {
+        val naddr = NAddress.create(30000, "c".repeat(64), "list", emptyList())
+        assertEquals(listOf(ContentPart.Text("nostr:$naddr")), NostrContent.parse("nostr:$naddr"))
     }
 
     @Test

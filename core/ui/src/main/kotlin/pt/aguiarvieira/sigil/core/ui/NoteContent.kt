@@ -66,13 +66,21 @@ fun NoteContent(
     val linkColor = MaterialTheme.colorScheme.primary
     val quoteLabel = stringResource(R.string.quoted_note)
     val openHashtag = LocalOpenHashtag.current
+    val openArticle = LocalOpenArticle.current
+    val articleLabel = stringResource(R.string.article_label)
     val context = LocalContext.current
     val mentioned = remember(parts) { parts.filterIsInstance<ContentPart.Mention>().map { it.key.hex }.distinct() }
     val names by remember(mentioned) { context.embeds().names(mentioned) }.collectAsStateWithLifecycle(emptyMap())
     val text =
-        remember(parts, linkColor, quoteLabel, openHashtag, embeds, names) {
+        remember(parts, linkColor, quoteLabel, openHashtag, openArticle, embeds, names) {
             val shown = if (embeds) parts.filterNot { it is ContentPart.Quote } else parts
-            annotated(shown, linkColor, quoteLabel, names, Opens(onOpenProfile, onOpenNote, openHashtag)).trimEnd()
+            annotated(
+                shown,
+                linkColor,
+                quoteLabel,
+                names,
+                Opens(onOpenProfile, onOpenNote, openHashtag, openArticle, articleLabel)
+            ).trimEnd()
         }
     val quotes =
         if (embeds) {
@@ -157,6 +165,8 @@ private class Opens(
     val profile: (PublicKey) -> Unit,
     val note: (String, PublicKey?) -> Unit,
     val hashtag: (String) -> Unit,
+    val article: (PublicKey, String) -> Unit,
+    val articleLabel: String,
 )
 
 private fun annotated(
@@ -197,6 +207,12 @@ private fun annotated(
                 is ContentPart.Hashtag -> {
                     withLink(LinkAnnotation.Clickable(part.raw, linkStyle) { open.hashtag(part.tag) }) {
                         append(part.raw)
+                    }
+                }
+
+                is ContentPart.Article -> {
+                    withLink(LinkAnnotation.Clickable(part.raw, mentionStyle) { open.article(part.author, part.d) }) {
+                        append("📄 ${open.articleLabel}")
                     }
                 }
             }

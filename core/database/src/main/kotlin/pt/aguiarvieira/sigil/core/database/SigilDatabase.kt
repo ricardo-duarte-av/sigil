@@ -27,8 +27,9 @@ import kotlinx.coroutines.Dispatchers
         ZapEntity::class,
         DeletionEntity::class,
         BookmarkListEntity::class,
+        ArticleEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -54,8 +55,14 @@ abstract class SigilDatabase : RoomDatabase() {
             return builder
                 .setDriver(driver)
                 .setQueryCoroutineContext(Dispatchers.IO)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                .addMigrations(
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10
+                ).fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
     }
@@ -123,5 +130,24 @@ internal val MIGRATION_8_9 =
     object : Migration(8, 9) {
         override suspend fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE reactions ADD COLUMN emojiUrl TEXT")
+        }
+    }
+
+/** NIP-23 long-form articles. */
+internal val MIGRATION_9_10 =
+    object : Migration(9, 10) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `articles` (`address` TEXT NOT NULL, `id` TEXT NOT NULL,
+                `pubkey` TEXT NOT NULL, `d` TEXT NOT NULL, `createdAt` INTEGER NOT NULL,
+                `publishedAt` INTEGER NOT NULL, `title` TEXT, `summary` TEXT, `image` TEXT,
+                `content` TEXT NOT NULL, `hashtags` TEXT NOT NULL, PRIMARY KEY(`address`))
+                """.trimIndent(),
+            )
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_articles_pubkey_publishedAt` " +
+                    "ON `articles` (`pubkey`, `publishedAt`)",
+            )
         }
     }
