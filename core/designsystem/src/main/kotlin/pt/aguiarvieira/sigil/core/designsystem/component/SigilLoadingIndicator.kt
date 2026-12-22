@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 /** Shapes from the sigil palette, in an order that morphs smoothly from one to the next. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val SigilMorphs =
     listOf(
         MaterialShapes.Cookie9Sided,
