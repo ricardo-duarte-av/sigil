@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -30,9 +34,11 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
@@ -40,9 +46,12 @@ import androidx.compose.material.icons.outlined.GppBad
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwitchAccount
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -54,6 +63,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -90,6 +101,7 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.identity.Nip05
 import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
+import pt.aguiarvieira.sigil.core.data.status.UserStatus
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -188,6 +200,9 @@ fun ProfileRoute(
         ) {
             item(key = "header") {
                 Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow, onEditProfile, onOpenFollows)
+            }
+            item(key = "status") {
+                Statuses(state.statuses, canSet = state.isOwn && !state.readOnly, onSet = viewModel::setStatus)
             }
             if (state.hashtags.isNotEmpty()) {
                 item(key = "hashtags") { FollowedHashtags(state.hashtags) }
@@ -547,3 +562,92 @@ private fun FollowButton(
 private val BANNER_HEIGHT = 168.dp
 private val AVATAR_SIZE = 96.dp
 private val AVATAR_OVERLAP = 48.dp
+
+/** Their NIP-38 statuses; on the own profile, a chip to set (or change) the general one. */
+@Composable
+private fun Statuses(
+    statuses: List<UserStatus>,
+    canSet: Boolean,
+    onSet: (String) -> Unit,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val general = statuses.firstOrNull { it.type == UserStatus.GENERAL }
+    if (editing) StatusDialog(general?.content.orEmpty(), onSave = onSet, onDismiss = { editing = false })
+    if (statuses.isEmpty() && !canSet) return
+    val uri = LocalUriHandler.current
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        statuses.forEach { status ->
+            val music = status.type == UserStatus.MUSIC
+            val own = canSet && status.type == UserStatus.GENERAL
+            val url = status.url
+            AssistChip(
+                onClick = {
+                    when {
+                        own -> editing = true
+                        url != null -> runCatching { uri.openUri(url) }
+                    }
+                },
+                label = { Text(status.content, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = {
+                    Icon(
+                        if (music) Icons.Outlined.MusicNote else Icons.Outlined.ChatBubbleOutline,
+                        contentDescription =
+                            stringResource(
+                                if (music) R.string.status_music else R.string.status_general
+                            ),
+                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                    )
+                },
+            )
+        }
+        if (canSet && general == null) {
+            AssistChip(
+                onClick = { editing = true },
+                label = { Text(stringResource(R.string.status_set)) },
+                leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(AssistChipDefaults.IconSize)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusDialog(
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val input = rememberTextFieldState(initial)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.status_set)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.status_public), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    state = input,
+                    placeholder = { Text(stringResource(R.string.status_hint)) },
+                    inputTransformation = InputTransformation.maxLengthTrim(STATUS_MAX),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(input.text.toString())
+                onDismiss()
+            }) { Text(stringResource(R.string.status_save)) }
+        },
+        dismissButton = {
+            if (initial.isNotEmpty()) {
+                TextButton(onClick = {
+                    onSave("")
+                    onDismiss()
+                }) { Text(stringResource(R.string.status_clear)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.status_cancel)) }
+            }
+        },
+    )
+}
+
+private const val STATUS_MAX = 140

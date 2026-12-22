@@ -32,6 +32,8 @@ import pt.aguiarvieira.sigil.core.data.account.LocalAccounts
 import pt.aguiarvieira.sigil.core.data.account.Signer
 import pt.aguiarvieira.sigil.core.data.identity.Nip05
 import pt.aguiarvieira.sigil.core.data.identity.Nip05Status
+import pt.aguiarvieira.sigil.core.data.status.UserStatus
+import pt.aguiarvieira.sigil.core.data.status.UserStatuses
 import pt.aguiarvieira.sigil.core.data.write.NostrActions
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteInteractionsViewModel
@@ -57,6 +59,8 @@ data class ProfileState(
     val hashtags: List<String> = emptyList(),
     /** What the NIP-05 domain said about this profile's address; null while asking (or no address). */
     val nip05: Nip05Status? = null,
+    /** What they say they're up to or listening to (NIP-38). */
+    val statuses: List<UserStatus> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,7 +75,9 @@ class ProfileViewModel
         private val actions: NostrActions,
         private val localAccounts: LocalAccounts,
         nip05: Nip05,
+        private val userStatuses: UserStatuses,
     ) : ViewModel() {
+        private val statuses = MutableStateFlow<List<UserStatus>>(emptyList())
         private val key = requireNotNull(PublicKey.parse(keyHex)) { "Not a public key: $keyHex" }
         private val loading = MutableStateFlow(true)
         private val followBusy = MutableStateFlow(false)
@@ -119,7 +125,7 @@ class ProfileViewModel
 
         val state: StateFlow<ProfileState> =
             combine(
-                content,
+                content.combine(statuses) { base, statuses -> base.copy(statuses = statuses) },
                 accounts.account,
                 loading,
                 relation,
@@ -162,7 +168,29 @@ class ProfileViewModel
             }
         }
 
+        /** Sets the account's own status; blank clears it. */
+        fun setStatus(content: String) {
+            viewModelScope.launch {
+                val message = NoteInteractionsViewModel.writeAndReport(done = null) { userStatuses.set(content) }
+                if (message == null) {
+                    val others = statuses.value.filter { it.type != UserStatus.GENERAL }
+                    val general =
+                        content.trim().takeIf { it.isNotEmpty() }?.let {
+                            UserStatus(
+                                UserStatus.GENERAL,
+                                it,
+                                null
+                            )
+                        }
+                    statuses.value = listOfNotNull(general) + others
+                } else {
+                    _messages.send(message)
+                }
+            }
+        }
+
         init {
+            viewModelScope.launch { statuses.value = runCatching { userStatuses.of(key) }.getOrDefault(emptyList()) }
             viewModelScope.launch {
                 try {
                     refresh.syncProfile(key)

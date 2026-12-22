@@ -171,4 +171,12 @@
     <string name="settings_links">Links</string>
     <string name="settings_links_open">Open Nostr web links in Sigil</string>
     <string name="settings_links_hint">Links from njump.me, primal.net, snort.social and other Nostr sites open here once you turn on \"Open supported links\" and add them on this page.</string>
+    <string name="status_set">Set a status</string>
+    <string name="status_hint">What are you up to?</string>
+    <string name="status_public">Your status is public and shows on your profile in other Nostr apps too.</string>
+    <string name="status_save">Save</string>
+    <string name="status_clear">Clear</string>
+    <string name="status_cancel">Cancel</string>
+    <string name="status_music">Listening to</string>
+    <string name="status_general">Status</string>
 </resources>

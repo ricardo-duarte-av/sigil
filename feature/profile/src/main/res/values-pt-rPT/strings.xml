@@ -175,4 +175,12 @@
     <string name="settings_links">Ligações</string>
     <string name="settings_links_open">Abrir ligações Nostr da web no Sigil</string>
     <string name="settings_links_hint">As ligações do njump.me, primal.net, snort.social e outros sites Nostr abrem aqui depois de ativar \"Abrir links suportados\" e de os adicionar nesta página.</string>
+    <string name="status_set">Definir um estado</string>
+    <string name="status_hint">O que anda a fazer?</string>
+    <string name="status_public">O seu estado é público e também aparece no seu perfil noutras apps Nostr.</string>
+    <string name="status_save">Guardar</string>
+    <string name="status_clear">Limpar</string>
+    <string name="status_cancel">Cancelar</string>
+    <string name="status_music">A ouvir</string>
+    <string name="status_general">Estado</string>
 </resources>
