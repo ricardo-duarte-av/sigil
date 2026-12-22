@@ -42,7 +42,7 @@ class ZapReceiptsTest {
     }
 
     @Test
-    fun `an anonymous zap has no sender; no invoice means no row`() {
+    fun `an anonymous zap has no sender, and no invoice means no row`() {
         val request = """{"pubkey":"$bob","content":"","tags":[["anon"]]}"""
         val anon =
             ZapReceipts.parse("id", 1, listOf(listOf("p", alice), listOf("bolt11", "lnbc1u1pjx"), listOf("description", request)))
