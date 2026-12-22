@@ -58,4 +58,10 @@
     <string name="groups_leave">Sair do grupo</string>
     <string name="groups_send_failed">O relay do grupo não aceitou a mensagem (pode ter de ser admitido), ou o assinante recusou.</string>
     <string name="groups_open">Grupos</string>
+    <string name="chat_attach">Enviar uma foto ou um vídeo</string>
+    <string name="chat_react">Reagir</string>
+    <string name="chat_photo">Foto</string>
+    <string name="chat_play">Reproduzir</string>
+    <string name="chat_file_failed">Não foi possível abrir este ficheiro.</string>
+    <string name="chat_file_unsupported">Este ficheiro não pode ser aberto aqui.</string>
 </resources>

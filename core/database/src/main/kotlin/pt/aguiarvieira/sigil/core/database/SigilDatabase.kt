@@ -30,8 +30,9 @@ import kotlinx.coroutines.Dispatchers
         ArticleEntity::class,
         PeopleListEntity::class,
         PollVoteEntity::class,
+        MessageReactionEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -67,6 +68,7 @@ abstract class SigilDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
+                    MIGRATION_13_14,
                 ).fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -195,5 +197,20 @@ internal val MIGRATION_12_13 =
             connection.execSQL("ALTER TABLE zaps ADD COLUMN signer TEXT NOT NULL DEFAULT ''")
             connection.execSQL("ALTER TABLE zaps ADD COLUMN verified INTEGER NOT NULL DEFAULT 0")
             connection.execSQL("DELETE FROM zaps")
+        }
+    }
+
+/** Private messages may be files (kind 15), and private reactions to them are kept. */
+internal val MIGRATION_13_14 =
+    object : Migration(13, 14) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE messages ADD COLUMN kind INTEGER NOT NULL DEFAULT 14")
+            connection.execSQL("ALTER TABLE messages ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `message_reactions` (`messageId` TEXT NOT NULL, `sender` TEXT NOT NULL,
+                `content` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`messageId`, `sender`))
+                """.trimIndent(),
+            )
         }
     }

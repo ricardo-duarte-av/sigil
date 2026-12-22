@@ -1,6 +1,10 @@
 package pt.aguiarvieira.sigil.feature.messages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +23,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -33,8 +38,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,11 +54,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
+import pt.aguiarvieira.sigil.core.ui.ReactionSheet
 import pt.aguiarvieira.sigil.core.ui.relativeTime
+import java.io.File
 
 /** One conversation: bubbles bottom-up, newest at the bottom, and a composer. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -82,6 +94,21 @@ fun ChatRoute(
         }
     }
 
+    val pick =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            uri?.let(viewModel::sendFile)
+        }
+    var reactingTo by remember { mutableStateOf<ChatMessage?>(null) }
+    reactingTo?.let { message ->
+        ReactionSheet(
+            onDismiss = { reactingTo = null },
+            onPick = {
+                reactingTo = null
+                viewModel.react(message, it.content)
+            },
+            loadCustom = { emptyList() },
+        )
+    }
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = {
@@ -94,7 +121,20 @@ fun ChatRoute(
                 },
             )
         },
-        bottomBar = { if (state.canSign) Composer(viewModel.input, state.sending, onSend = viewModel::send) },
+        bottomBar = {
+            if (state.canSign) {
+                Composer(
+                    viewModel.input,
+                    state.sending,
+                    onSend = viewModel::send,
+                    onAttach = {
+                        pick.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    },
+                )
+            }
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -116,6 +156,8 @@ fun ChatRoute(
                     message = message,
                     firstOfRun = older?.sender != message.sender,
                     lastOfRun = newer?.sender != message.sender,
+                    open = viewModel::open,
+                    onReact = { if (state.canSign) reactingTo = message },
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -163,6 +205,8 @@ private fun Bubble(
     message: ChatMessage,
     firstOfRun: Boolean,
     lastOfRun: Boolean,
+    open: suspend (ChatMessage) -> File?,
+    onReact: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val large = 20.dp
@@ -175,18 +219,30 @@ private fun Bubble(
             RoundedCornerShape(if (firstOfRun) large else small, large, large, if (lastOfRun) large else small)
         }
     val colors = MaterialTheme.colorScheme
-    Row(
+    Column(
         modifier.fillMaxWidth().padding(top = if (firstOfRun) 8.dp else 0.dp),
-        horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start,
+        horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
         Surface(
             color = if (message.mine) colors.primaryContainer else colors.surfaceContainerHigh,
             contentColor = if (message.mine) colors.onPrimaryContainer else colors.onSurface,
             shape = shape,
-            modifier = Modifier.widthIn(max = 320.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 320.dp)
+                    .clip(shape)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = onReact,
+                        onLongClickLabel = stringResource(R.string.chat_react)
+                    ),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(message.content, style = MaterialTheme.typography.bodyLarge)
+                if (message.kind == Nip17.KIND_FILE) {
+                    AttachmentView(message, open)
+                } else {
+                    Text(message.content, style = MaterialTheme.typography.bodyLarge)
+                }
                 if (lastOfRun) {
                     Text(
                         relativeTime(message.createdAt),
@@ -197,6 +253,7 @@ private fun Bubble(
                 }
             }
         }
+        MessageReactions(message, Modifier.padding(top = 2.dp, start = 4.dp, end = 4.dp))
     }
 }
 
@@ -206,6 +263,7 @@ internal fun Composer(
     input: TextFieldState,
     sending: Boolean,
     onSend: () -> Unit,
+    onAttach: (() -> Unit)? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
@@ -213,6 +271,11 @@ internal fun Composer(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onAttach != null) {
+                IconButton(onClick = onAttach, enabled = !sending) {
+                    Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = stringResource(R.string.chat_attach))
+                }
+            }
             OutlinedTextField(
                 state = input,
                 placeholder = { Text(stringResource(R.string.chat_placeholder)) },

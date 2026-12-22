@@ -19,6 +19,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.dm.FileCipher
+import pt.aguiarvieira.sigil.core.data.dm.FileMessage
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
 import pt.aguiarvieira.sigil.core.database.NostrDao
@@ -85,10 +87,34 @@ class Blossom
 
         private var servers: Pair<String, List<String>>? = null
 
-        suspend fun upload(uri: Uri): Uploaded {
+        suspend fun upload(uri: Uri): Uploaded =
+            send(withContext(Dispatchers.Default) { MediaPreparer.prepare(context, uri) })
+
+        /**
+         * For a private message (NIP-17 kind 15): the prepared file is encrypted ([FileCipher])
+         * before it leaves the phone, so the server stores only ciphertext.
+         */
+        suspend fun uploadSealed(uri: Uri): FileMessage {
+            val file = withContext(Dispatchers.Default) { MediaPreparer.prepare(context, uri) }
+            val sealed = withContext(Dispatchers.Default) { FileCipher.seal(file.bytes) }
+            val uploaded = send(PreparedMedia(sealed.bytes, SEALED_MIME, null, null, null))
+            return FileMessage(
+                url = uploaded.url,
+                mime = file.mime,
+                sha256 = uploaded.sha256,
+                originalSha256 = file.bytes.sha256(),
+                size = uploaded.size,
+                width = file.width,
+                height = file.height,
+                blurhash = file.blurhash,
+                key = sealed.key,
+                nonce = sealed.nonce,
+            )
+        }
+
+        private suspend fun send(file: PreparedMedia): Uploaded {
             val account = accounts.account.first() ?: throw ReadOnlyAccountException()
             val signer = signers.signerFor(account) ?: throw ReadOnlyAccountException()
-            val file = withContext(Dispatchers.Default) { MediaPreparer.prepare(context, uri) }
             val sha256 = file.bytes.sha256()
             val now = System.currentTimeMillis() / MILLIS
             // BUD-01 authorization: one signed event, valid on any server for a few minutes.
@@ -195,6 +221,7 @@ class Blossom
             private const val AUTH_LIFETIME_S = 600L
             private const val CONNECT_TIMEOUT_S = 15L
             private const val TRANSFER_TIMEOUT_S = 120L
+            private const val SEALED_MIME = "application/octet-stream"
 
             /** Public servers that take signed uploads from anyone, tried in this order. */
             val DEFAULT_SERVERS =

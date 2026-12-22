@@ -52,6 +52,8 @@ object SignerPermissions {
             Groups.KIND_GROUP_LIST,
             EventIngestor.KIND_INTERESTS,
             Nip17.KIND_DM_RELAYS,
+            Nip17.KIND_MESSAGE,
+            Nip17.KIND_FILE,
             DataModule.KIND_RELAY_AUTH,
             Blossom.KIND_BLOSSOM_AUTH,
         )

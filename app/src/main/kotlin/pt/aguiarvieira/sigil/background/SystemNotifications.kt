@@ -31,6 +31,7 @@ import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.background.BackgroundRun
 import pt.aguiarvieira.sigil.core.data.background.QuietReason
 import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
+import pt.aguiarvieira.sigil.core.data.dm.Nip17
 import pt.aguiarvieira.sigil.core.data.notifications.NotificationKind
 import pt.aguiarvieira.sigil.core.data.notifications.Notifications
 import pt.aguiarvieira.sigil.core.data.settings.Settings
@@ -148,7 +149,8 @@ class SystemNotifications
                         .setName(nameOf(message.sender, people))
                         .setKey(message.sender)
                         .build()
-                style.addMessage(message.content, message.createdAt * MILLIS, sender)
+                val text = if (message.kind == Nip17.KIND_FILE) "📎" else message.content
+                style.addMessage(text, message.createdAt * MILLIS, sender)
             }
             val hidden =
                 builder(CHANNEL_MESSAGES, LaunchTarget.Chat(room), room.hashCode())

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import pt.aguiarvieira.sigil.core.data.PrivateMutes
+import pt.aguiarvieira.sigil.core.data.dm.MessageFiles
 import pt.aguiarvieira.sigil.core.data.write.Drafts
 import pt.aguiarvieira.sigil.core.data.zap.Wallet
 import pt.aguiarvieira.sigil.core.database.NostrDao
@@ -45,6 +46,7 @@ class LocalAccounts
         private val wallet: Wallet,
         private val privateMutes: PrivateMutes,
         private val drafts: Drafts,
+        private val messageFiles: MessageFiles,
     ) {
         /** A fresh key, stored and signed in. */
         suspend fun create(): PublicKey {
@@ -154,6 +156,7 @@ class LocalAccounts
         private suspend fun clearPrivateData() {
             dao.clearMessages()
             dao.clearGiftWraps()
+            messageFiles.clear()
             wallet.disconnect()
             privateMutes.clear()
             drafts.clear()

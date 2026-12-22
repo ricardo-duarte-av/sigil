@@ -1,6 +1,7 @@
 package pt.aguiarvieira.sigil.core.data.account
 
 import kotlinx.coroutines.flow.first
+import pt.aguiarvieira.sigil.core.data.dm.MessageFiles
 import pt.aguiarvieira.sigil.core.database.NostrDao
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import javax.inject.Inject
@@ -19,6 +20,7 @@ class AccountSwitcher
         private val accounts: AccountStore,
         private val keys: LocalKeyStore,
         private val dao: NostrDao,
+        private val messageFiles: MessageFiles,
     ) {
         /** Signs [target] (a saved account) in; the signed-in one, if any, waits in its place. */
         suspend fun switchTo(target: Account) {
@@ -47,6 +49,7 @@ class AccountSwitcher
             accounts.save(current)
             dao.clearMessages()
             dao.clearGiftWraps()
+            messageFiles.clear()
         }
 
         /** Moves [account]'s key into its parking slot, or back out to the active one. */

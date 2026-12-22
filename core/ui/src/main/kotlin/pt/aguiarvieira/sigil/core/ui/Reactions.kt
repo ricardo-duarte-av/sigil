@@ -63,7 +63,7 @@ internal fun ReactionGlyph(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReactionSheet(
+fun ReactionSheet(
     onDismiss: () -> Unit,
     onPick: (Reaction) -> Unit,
     loadCustom: suspend () -> List<CustomEmoji>,

@@ -57,4 +57,10 @@
     <string name="groups_leave">Leave group</string>
     <string name="groups_send_failed">The group\'s relay didn\'t take the message (you may need to be let in), or the signer refused.</string>
     <string name="groups_open">Groups</string>
+    <string name="chat_attach">Send a photo or video</string>
+    <string name="chat_react">React</string>
+    <string name="chat_photo">Photo</string>
+    <string name="chat_play">Play</string>
+    <string name="chat_file_failed">Couldn\'t open this file.</string>
+    <string name="chat_file_unsupported">This file can\'t be opened here.</string>
 </resources>

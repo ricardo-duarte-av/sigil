@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.core.data.dm
 
+import android.net.Uri
 import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.signers.SignerExceptions
@@ -18,6 +19,8 @@ import kotlinx.coroutines.sync.withLock
 import pt.aguiarvieira.sigil.core.data.account.Account
 import pt.aguiarvieira.sigil.core.data.account.BunkerException
 import pt.aguiarvieira.sigil.core.data.account.SignerProvider
+import pt.aguiarvieira.sigil.core.data.media.Blossom
+import pt.aguiarvieira.sigil.core.data.sync.EventIngestor
 import pt.aguiarvieira.sigil.core.data.sync.NostrSync
 import pt.aguiarvieira.sigil.core.data.write.PublishOutcome
 import pt.aguiarvieira.sigil.core.data.write.Publisher
@@ -31,6 +34,27 @@ import pt.aguiarvieira.sigil.core.nostr.RelayUrl
 import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** What [DirectMessages.send] sends. */
+sealed interface Outgoing {
+    data class Text(
+        val content: String,
+        val replyTo: String? = null,
+    ) : Outgoing
+
+    /** A photo or video picked on the phone, encrypted before upload (NIP-17 kind 15). */
+    data class File(
+        val uri: Uri,
+    ) : Outgoing
+
+    /** [emoji] on the message [id] by [author], of [kind]. */
+    data class Reaction(
+        val emoji: String,
+        val id: String,
+        val author: String,
+        val kind: Int,
+    ) : Outgoing
+}
 
 /** Private messages nobody has been told about: opened ones, and a count of still-sealed ones. */
 data class Unannounced(
@@ -61,6 +85,7 @@ class DirectMessages
         private val sync: NostrSync,
         private val signers: SignerProvider,
         private val publisher: Publisher,
+        private val blossom: Blossom,
     ) {
         private val opening = Mutex()
 
@@ -171,17 +196,32 @@ class DirectMessages
             }
         }
 
-        /** Sends [content] to the other participants of [room]. The local copy shows at once. */
+        /**
+         * Sends [message] (text, an encrypted file, or a reaction) to the other participants of
+         * [room]. The local copy shows at once.
+         */
         suspend fun send(
             account: Account,
             room: String,
-            content: String,
-            replyTo: String? = null,
+            message: Outgoing,
         ): PublishOutcome {
             val signer = signers.signerFor(account) ?: throw ReadOnlyAccountException()
             val me = account.key.hex
             val others = Nip17.participants(me, room) - me
-            val outgoing = Nip17.compose(content, others, signer, replyTo)
+            val outgoing =
+                when (message) {
+                    is Outgoing.Text -> {
+                        Nip17.compose(message.content, others, signer, message.replyTo)
+                    }
+
+                    is Outgoing.File -> {
+                        Nip17.composeFile(blossom.uploadSealed(message.uri), others, signer)
+                    }
+
+                    is Outgoing.Reaction -> {
+                        Nip17.composeReaction(message.emoji, message.id, message.author, message.kind, others, signer)
+                    }
+                }
             store(me, outgoing.message)
             val lists = deliveryLists(outgoing.wraps.map { it.first })
             var accepted = 0
@@ -257,6 +297,11 @@ class DirectMessages
             me: String,
             message: OpenedMessage,
         ) {
+            if (message.kind == Nip17.KIND_REACTION) {
+                val target = message.tags.firstOrNull { it.size > 1 && it[0] == "e" }?.get(1) ?: return
+                dao.upsertMessageReactionIfNewer(target, message.sender, message.content, message.createdAt)
+                return
+            }
             dao.insertMessage(
                 MessageEntity(
                     id = message.id,
@@ -266,6 +311,8 @@ class DirectMessages
                     content = message.content,
                     replyTo = message.replyTo,
                     seen = message.sender == me,
+                    kind = message.kind,
+                    tags = EventIngestor.tagsToJson(message.tags.map { it.toTypedArray() }.toTypedArray()),
                 ),
             )
         }

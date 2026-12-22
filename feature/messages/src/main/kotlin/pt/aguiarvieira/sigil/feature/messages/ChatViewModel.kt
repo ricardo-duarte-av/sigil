@@ -1,5 +1,6 @@
 package pt.aguiarvieira.sigil.feature.messages
 
+import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -33,10 +34,15 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.NostrRepository
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.account.canSign
+import pt.aguiarvieira.sigil.core.data.dm.Attachment
 import pt.aguiarvieira.sigil.core.data.dm.Delivery
 import pt.aguiarvieira.sigil.core.data.dm.DirectMessages
+import pt.aguiarvieira.sigil.core.data.dm.MessageFiles
+import pt.aguiarvieira.sigil.core.data.dm.Nip17
+import pt.aguiarvieira.sigil.core.data.dm.Outgoing
 import pt.aguiarvieira.sigil.core.data.write.ReadOnlyAccountException
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
+import java.io.File
 
 /** A message as the chat shows it. */
 data class ChatMessage(
@@ -45,6 +51,14 @@ data class ChatMessage(
     val mine: Boolean,
     val content: String,
     val createdAt: Long,
+    /** [Nip17.KIND_MESSAGE] or [Nip17.KIND_FILE]; reactions name it. */
+    val kind: Int = Nip17.KIND_MESSAGE,
+    /** A file message's encrypted photo or video. */
+    val attachment: Attachment? = null,
+    /** Reactions by emoji, and how many chose each. */
+    val reactions: Map<String, Int> = emptyMap(),
+    /** The account's own reaction, if any. */
+    val myReaction: String? = null,
 )
 
 data class ChatState(
@@ -71,6 +85,7 @@ class ChatViewModel
         @Assisted private val room: String,
         accounts: AccountStore,
         private val dms: DirectMessages,
+        private val files: MessageFiles,
         repository: NostrRepository,
     ) : ViewModel() {
         val input = TextFieldState()
@@ -89,10 +104,29 @@ class ChatViewModel
                 if (acc == null) {
                     flowOf(emptyList())
                 } else {
-                    dms.messages(room, LIMIT).map { rows ->
+                    combine(dms.messages(room, LIMIT), files.reactions(room)) { rows, reactions ->
+                        val byMessage = reactions.groupBy { it.messageId }
                         rows.mapNotNull { row ->
                             PublicKey.parse(row.sender)?.let { sender ->
-                                ChatMessage(row.id, sender, row.sender == acc.key.hex, row.content, row.createdAt)
+                                val on = byMessage[row.id].orEmpty()
+                                ChatMessage(
+                                    id = row.id,
+                                    sender = sender,
+                                    mine = row.sender == acc.key.hex,
+                                    content = row.content,
+                                    createdAt = row.createdAt,
+                                    kind = row.kind,
+                                    attachment =
+                                        if (row.kind ==
+                                            Nip17.KIND_FILE
+                                        ) {
+                                            MessageFiles.attachment(row.content, row.tags)
+                                        } else {
+                                            null
+                                        },
+                                    reactions = on.groupingBy { it.content }.eachCount(),
+                                    myReaction = on.firstOrNull { it.sender == acc.key.hex }?.content,
+                                )
                             }
                         }
                     }
@@ -131,15 +165,47 @@ class ChatViewModel
         }
 
         fun send() {
-            val acc = account.value ?: return
             val text = input.text.toString().trim()
             if (text.isEmpty() || sending.value) return
             input.clearText()
+            deliver(Outgoing.Text(text)) { problem ->
+                // Not signed (refused, signer gone): give the text back so it isn't lost.
+                if (problem == SendProblem.Failed || problem == SendProblem.ReadOnly) {
+                    input.setTextAndPlaceCursorAtEnd(text)
+                }
+            }
+        }
+
+        /** Sends a picked photo or video, encrypted (NIP-17 kind 15). */
+        fun sendFile(uri: Uri) {
+            if (!sending.value) deliver(Outgoing.File(uri)) {}
+        }
+
+        /** Reacts to [message] with [emoji]; the same emoji again is left as it is. */
+        fun react(
+            message: ChatMessage,
+            emoji: String,
+        ) {
+            if (message.myReaction == emoji) return
+            deliver(Outgoing.Reaction(emoji, message.id, message.sender.hex, message.kind)) {}
+        }
+
+        /** The decrypted file of [message], or null when it can't be fetched or opened. */
+        suspend fun open(message: ChatMessage): File? {
+            val attachment = message.attachment ?: return null
+            return runCatching { files.open(message.id, attachment) }.getOrNull()
+        }
+
+        private fun deliver(
+            message: Outgoing,
+            after: (SendProblem?) -> Unit,
+        ) {
+            val acc = account.value ?: return
             sending.value = true
             viewModelScope.launch {
                 val problem =
                     try {
-                        val outcome = dms.send(acc, room, text)
+                        val outcome = dms.send(acc, room, message)
                         when {
                             outcome.tried == 0 -> SendProblem.Nowhere
                             outcome.queued -> SendProblem.Queued
@@ -154,10 +220,7 @@ class ChatViewModel
                     ) {
                         SendProblem.Failed
                     }
-                // Not signed (refused, signer gone): give the text back so it isn't lost.
-                if (problem == SendProblem.Failed || problem == SendProblem.ReadOnly) {
-                    input.setTextAndPlaceCursorAtEnd(text)
-                }
+                after(problem)
                 problem?.let { _problems.emit(it) }
                 sending.update { false }
             }

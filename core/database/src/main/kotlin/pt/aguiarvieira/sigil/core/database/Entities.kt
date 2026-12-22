@@ -217,6 +217,19 @@ data class MessageEntity(
     val replyTo: String?,
     /** The user has had the conversation open since it arrived (always true for their own). */
     val seen: Boolean = true,
+    /** 14 for text; 15 for an encrypted file, whose URL is [content] and whose key is in [tags]. */
+    val kind: Int = 14,
+    /** The message's tags as JSON (a file's type, key, nonce, size, dimensions). */
+    val tags: String = "[]",
+)
+
+/** One person's reaction to a private message (a gift-wrapped kind 7): their newest counts. */
+@Entity(tableName = "message_reactions", primaryKeys = ["messageId", "sender"])
+data class MessageReactionEntity(
+    val messageId: String,
+    val sender: String,
+    val content: String,
+    val createdAt: Long,
 )
 
 /** The newest message of a conversation, for the conversation list, and how many are unseen. */

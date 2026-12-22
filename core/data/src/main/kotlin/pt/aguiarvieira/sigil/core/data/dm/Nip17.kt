@@ -17,12 +17,29 @@ data class OpenedMessage(
     val createdAt: Long,
     val content: String,
     val replyTo: String?,
+    /** [Nip17.KIND_MESSAGE] (text), [Nip17.KIND_FILE] (an encrypted file) or [Nip17.KIND_REACTION]. */
+    val kind: Int = Nip17.KIND_MESSAGE,
+    val tags: List<List<String>> = emptyList(),
 )
 
 /** A message ready to send: the opened form (for the local copy) and one gift wrap per participant. */
 data class OutgoingMessage(
     val message: OpenedMessage,
     val wraps: List<Pair<String, Event>>,
+)
+
+/** What a kind-15 message says about its encrypted file. */
+class FileMessage(
+    val url: String,
+    val mime: String,
+    val sha256: String,
+    val originalSha256: String,
+    val size: Long,
+    val width: Int?,
+    val height: Int?,
+    val blurhash: String?,
+    val key: ByteArray,
+    val nonce: ByteArray,
 )
 
 /** Thrown when a gift wrap opens but its contents aren't a valid NIP-17 message. */
@@ -36,6 +53,9 @@ class NotAMessageException(
  */
 object Nip17 {
     const val KIND_MESSAGE = 14
+    const val KIND_FILE = 15
+    const val KIND_REACTION = 7
+    private val OPENED_KINDS = setOf(KIND_MESSAGE, KIND_FILE, KIND_REACTION)
     const val KIND_GIFT_WRAP = 1059
     const val KIND_DM_RELAYS = 10050
 
@@ -64,7 +84,7 @@ object Nip17 {
         need(seal.takeIf { it.verify() }, "seal signature is invalid")
         val rumor = seal.unsealRumorThrowing(signer)
         need(rumor.takeIf { it.pubKey == null || it.pubKey == seal.pubKey }, "rumor author isn't the sealer")
-        val event = need(seal.unsealed(rumor).takeIf { it.kind == KIND_MESSAGE }, "not a chat message")
+        val event = need(seal.unsealed(rumor).takeIf { it.kind in OPENED_KINDS }, "not a chat message")
         return opened(event)
     }
 
@@ -89,6 +109,70 @@ object Nip17 {
         return OutgoingMessage(opened(result.msg), wraps)
     }
 
+    /** An encrypted file [upload] to [to], as a kind-15 message. */
+    suspend fun composeFile(
+        upload: FileMessage,
+        to: Set<String>,
+        signer: NostrSigner,
+    ): OutgoingMessage {
+        val tags =
+            buildList {
+                to.forEach { add(listOf("p", it)) }
+                add(listOf("file-type", upload.mime))
+                add(listOf("encryption-algorithm", FileCipher.ALGORITHM))
+                add(listOf("decryption-key", FileCipher.hex(upload.key)))
+                add(listOf("decryption-nonce", FileCipher.hex(upload.nonce)))
+                add(listOf("x", upload.sha256))
+                add(listOf("ox", upload.originalSha256))
+                add(listOf("size", upload.size.toString()))
+                if (upload.width != null &&
+                    upload.height != null
+                ) {
+                    add(listOf("dim", "${upload.width}x${upload.height}"))
+                }
+                upload.blurhash?.let { add(listOf("blurhash", it)) }
+            }
+        return wrap(KIND_FILE, upload.url, tags, to, signer)
+    }
+
+    /** A reaction ([emoji]) to the message [targetId] by [targetAuthor], sent to [to]. */
+    suspend fun composeReaction(
+        emoji: String,
+        targetId: String,
+        targetAuthor: String,
+        targetKind: Int,
+        to: Set<String>,
+        signer: NostrSigner,
+    ): OutgoingMessage {
+        val tags =
+            listOf(listOf("e", targetId), listOf("p", targetAuthor), listOf("k", targetKind.toString())) +
+                (to - targetAuthor).map { listOf("p", it) }
+        return wrap(KIND_REACTION, emoji, tags, to, signer)
+    }
+
+    /** Signs a rumor and gift-wraps it once per participant, the sender included. */
+    private suspend fun wrap(
+        kind: Int,
+        content: String,
+        tags: List<List<String>>,
+        to: Set<String>,
+        signer: NostrSigner,
+    ): OutgoingMessage {
+        val rumor =
+            signer.sign<Event>(
+                System.currentTimeMillis() / MILLIS,
+                kind,
+                tags.map { it.toTypedArray() }.toTypedArray(),
+                content,
+            )
+        val factory = NIP17Factory()
+        val seals = factory.createSeals(rumor, to + signer.pubKey, signer)
+        val wraps = seals.seals.map { it.recipient to factory.wrapSeal(it, seals.expirationDelta) }
+        return OutgoingMessage(opened(rumor), wraps)
+    }
+
+    private const val MILLIS = 1000L
+
     private fun opened(event: Event): OpenedMessage =
         OpenedMessage(
             id = event.id,
@@ -101,5 +185,7 @@ object Nip17 {
             createdAt = event.createdAt,
             content = event.content,
             replyTo = event.tags.firstOrNull { it.size > 1 && it[0] == "e" }?.get(1),
+            kind = event.kind,
+            tags = event.tags.map { it.toList() },
         )
 }

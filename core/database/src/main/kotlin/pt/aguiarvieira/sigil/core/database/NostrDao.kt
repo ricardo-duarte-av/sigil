@@ -488,7 +488,8 @@ interface NostrDao {
     /** Each conversation's newest message (SQLite takes the other columns from the MAX row). */
     @Query(
         """
-        SELECT room, sender, content, MAX(createdAt) AS createdAt, SUM(seen = 0) AS unread FROM messages
+        SELECT room, sender, CASE WHEN kind = 15 THEN '📎' ELSE content END AS content, MAX(createdAt) AS createdAt,
+        SUM(seen = 0) AS unread FROM messages
         GROUP BY room
         ORDER BY createdAt DESC
         """,
@@ -521,7 +522,37 @@ interface NostrDao {
 
     /** Decrypted messages and their wraps belong to one account: they go when it signs out. */
     @Query("DELETE FROM messages")
-    suspend fun clearMessages()
+    suspend fun clearOpenedMessages()
+
+    @Query("DELETE FROM message_reactions")
+    suspend fun clearMessageReactions()
+
+    /** Decrypted messages and the reactions to them, as on sign-out or an account switch. */
+    @Transaction
+    suspend fun clearMessages() {
+        clearOpenedMessages()
+        clearMessageReactions()
+    }
+
+    @Query(
+        """
+        INSERT INTO message_reactions (messageId, sender, content, createdAt) VALUES (:messageId, :sender, :content, :createdAt)
+        ON CONFLICT(messageId, sender) DO UPDATE SET content = excluded.content, createdAt = excluded.createdAt
+        WHERE excluded.createdAt > message_reactions.createdAt
+        """,
+    )
+    suspend fun upsertMessageReactionIfNewer(
+        messageId: String,
+        sender: String,
+        content: String,
+        createdAt: Long,
+    )
+
+    /** Reactions to the messages of [room]. */
+    @Query(
+        "SELECT r.* FROM message_reactions r JOIN messages m ON m.id = r.messageId WHERE m.room = :room",
+    )
+    fun messageReactions(room: String): Flow<List<MessageReactionEntity>>
 
     @Query("DELETE FROM gift_wraps")
     suspend fun clearGiftWraps()
