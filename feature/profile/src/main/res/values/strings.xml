@@ -55,4 +55,6 @@
     <string name="edit_profile_nip05_hint">name@domain, verified by a file on that domain</string>
     <string name="edit_profile_lud16">Lightning address</string>
     <string name="edit_profile_lud16_hint">For zaps, e.g. name@wallet.example</string>
+    <string name="edit_profile_upload">Upload an image</string>
+    <string name="edit_profile_upload_failed">Upload failed. %1$s</string>
 </resources>

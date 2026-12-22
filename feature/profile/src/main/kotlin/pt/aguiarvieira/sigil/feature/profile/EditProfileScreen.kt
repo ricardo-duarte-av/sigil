@@ -1,5 +1,8 @@
 package pt.aguiarvieira.sigil.feature.profile
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -78,6 +82,10 @@ fun EditProfileRoute(
                     snackbar.showSnackbar(resources.getString(R.string.edit_profile_saved))
                 }
 
+                is EditProfileResult.UploadFailed -> {
+                    snackbar.showSnackbar(resources.getString(R.string.edit_profile_upload_failed, result.reason))
+                }
+
                 is EditProfileResult.NotSaved -> {
                     val text =
                         if (result.message ==
@@ -92,6 +100,17 @@ fun EditProfileRoute(
             }
         }
     }
+    val pictures =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            uri?.let { viewModel.upload(ProfileImage.Picture, it) }
+        }
+    val banners =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            uri?.let { viewModel.upload(ProfileImage.Banner, it) }
+        }
+    val imagesOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+    val pickPicture = { pictures.launch(imagesOnly) }
+    val pickBanner = { banners.launch(imagesOnly) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -144,8 +163,20 @@ fun EditProfileRoute(
             Field(viewModel.displayName, R.string.edit_profile_display_name, enabled, capitalize = true)
             Field(viewModel.name, R.string.edit_profile_name, enabled, hint = R.string.edit_profile_name_hint)
             Field(viewModel.about, R.string.edit_profile_about, enabled, multiline = true, capitalize = true)
-            Field(viewModel.picture, R.string.edit_profile_picture, enabled, type = KeyboardType.Uri)
-            Field(viewModel.banner, R.string.edit_profile_banner, enabled, type = KeyboardType.Uri)
+            Field(
+                viewModel.picture,
+                R.string.edit_profile_picture,
+                enabled,
+                type = KeyboardType.Uri,
+                trailing = { UploadButton(state.uploading == ProfileImage.Picture, enabled, pickPicture) },
+            )
+            Field(
+                viewModel.banner,
+                R.string.edit_profile_banner,
+                enabled,
+                type = KeyboardType.Uri,
+                trailing = { UploadButton(state.uploading == ProfileImage.Banner, enabled, pickBanner) },
+            )
             Field(viewModel.website, R.string.edit_profile_website, enabled, type = KeyboardType.Uri)
             Field(
                 viewModel.nip05,
@@ -230,10 +261,12 @@ private fun Field(
     multiline: Boolean = false,
     capitalize: Boolean = false,
     hint: Int? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         state = state,
         label = { Text(stringResource(label)) },
+        trailingIcon = trailing,
         supportingText = hint?.let { { Text(stringResource(it)) } },
         enabled = enabled,
         lineLimits =
@@ -247,6 +280,23 @@ private fun Field(
             ),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Picks an image and uploads it to Blossom; a spinner while it goes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UploadButton(
+    uploading: Boolean,
+    enabled: Boolean,
+    onPick: () -> Unit,
+) {
+    if (uploading) {
+        LoadingIndicator(Modifier.size(32.dp))
+    } else {
+        IconButton(onClick = onPick, enabled = enabled) {
+            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = stringResource(R.string.edit_profile_upload))
+        }
+    }
 }
 
 private val BANNER_HEIGHT = 140.dp

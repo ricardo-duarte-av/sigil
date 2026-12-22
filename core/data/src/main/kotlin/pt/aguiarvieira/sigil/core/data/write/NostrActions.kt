@@ -39,13 +39,14 @@ class NostrActions
         private val publisher: Publisher,
         private val refresh: NostrRefresh,
     ) {
-        /** A new note, or a reply to [replyToId] when given. */
+        /** A new note, or a reply to [replyToId] when given. [extraTags]: e.g. `imeta` for uploads. */
         suspend fun post(
             content: String,
             replyToId: String? = null,
+            extraTags: List<List<String>> = emptyList(),
         ): PublishOutcome {
             val parent = replyToId?.let { dao.noteEntity(it) }
-            val tags = NoteTags.forContent(content) + (parent?.let(NoteTags::replyTo) ?: emptyList())
+            val tags = NoteTags.forContent(content) + (parent?.let(NoteTags::replyTo) ?: emptyList()) + extraTags
             return sign(KIND_NOTE, NoteTags.distinctTags(tags), content)
         }
 

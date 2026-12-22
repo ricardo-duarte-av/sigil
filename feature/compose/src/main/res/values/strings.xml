@@ -10,4 +10,8 @@
     <string name="compose_posted">Posted to %1$d of %2$d relays</string>
     <string name="compose_queued">No relay answered. Your note is queued and will be retried.</string>
     <string name="compose_failed">Couldn\'t sign: the signer app refused or didn\'t answer.</string>
+    <string name="compose_add_media">Add photos or videos</string>
+    <string name="compose_upload_failed">Upload failed. %1$s</string>
+    <string name="compose_retry">Retry upload</string>
+    <string name="compose_remove">Remove</string>
 </resources>

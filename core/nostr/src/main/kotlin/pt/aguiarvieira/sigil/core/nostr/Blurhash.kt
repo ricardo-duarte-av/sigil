@@ -55,6 +55,82 @@ object Blurhash {
         return pixels
     }
 
+    /**
+     * Encodes ARGB [pixels] ([width] × [height], best kept small: it's O(pixels × components))
+     * with [componentsX] × [componentsY] components, 1 to 9 each.
+     */
+    fun encode(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        componentsX: Int = 4,
+        componentsY: Int = 3,
+    ): String {
+        require(componentsX in 1..9 && componentsY in 1..9 && pixels.size == width * height)
+        val factors =
+            Array(componentsX * componentsY) { index ->
+                val i = index % componentsX
+                val j = index / componentsX
+                val normalisation = if (i == 0 && j == 0) 1f else 2f
+                var r = 0f
+                var g = 0f
+                var b = 0f
+                for (y in 0 until height) {
+                    val cy = cos(PI * j * y / height).toFloat()
+                    for (x in 0 until width) {
+                        val basis = normalisation * cos(PI * i * x / width).toFloat() * cy
+                        val pixel = pixels[x + y * width]
+                        r += basis * toLinear((pixel shr 16) and 255)
+                        g += basis * toLinear((pixel shr 8) and 255)
+                        b += basis * toLinear(pixel and 255)
+                    }
+                }
+                val scale = 1f / (width * height)
+                floatArrayOf(r * scale, g * scale, b * scale)
+            }
+        val dc = factors[0]
+        val ac = factors.drop(1)
+        val hash = StringBuilder()
+        hash.append(encode83((componentsX - 1) + (componentsY - 1) * 9, 1))
+        val maxValue: Float
+        if (ac.isNotEmpty()) {
+            val actualMax = ac.maxOf { f -> maxOf(kotlin.math.abs(f[0]), kotlin.math.abs(f[1]), kotlin.math.abs(f[2])) }
+            val quantised = (actualMax * 166 - 0.5f).toInt().coerceIn(0, 82)
+            maxValue = (quantised + 1) / 166f
+            hash.append(encode83(quantised, 1))
+        } else {
+            maxValue = 1f
+            hash.append(encode83(0, 1))
+        }
+        hash.append(encode83((toSrgb(dc[0]) shl 16) + (toSrgb(dc[1]) shl 8) + toSrgb(dc[2]), 4))
+        ac.forEach { f ->
+            fun quant(v: Float) = (signedPow(v / maxValue, 0.5f) * 9 + 9.5f).toInt().coerceIn(0, 18)
+            hash.append(encode83(quant(f[0]) * 19 * 19 + quant(f[1]) * 19 + quant(f[2]), 2))
+        }
+        return hash.toString()
+    }
+
+    private fun signedPow(
+        value: Float,
+        exponent: Float,
+    ) = kotlin.math
+        .abs(value)
+        .pow(exponent)
+        .withSign(value)
+
+    private fun encode83(
+        value: Int,
+        length: Int,
+    ): String {
+        val out = CharArray(length)
+        var rest = value
+        for (index in length - 1 downTo 0) {
+            out[index] = CHARS[rest % 83]
+            rest /= 83
+        }
+        return String(out)
+    }
+
     private fun decode83(
         text: String,
         from: Int,

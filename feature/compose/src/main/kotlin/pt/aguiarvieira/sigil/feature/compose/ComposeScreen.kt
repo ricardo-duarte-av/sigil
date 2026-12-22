@@ -1,22 +1,33 @@
 package pt.aguiarvieira.sigil.feature.compose
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -31,15 +42,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
@@ -98,8 +113,27 @@ fun ComposeRoute(
         }
     }
 
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris ->
+            viewModel.attach(uris)
+        }
     Scaffold(
         modifier = modifier.imePadding(),
+        bottomBar = {
+            if (state.canWrite) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Attachments(state.attachments, onRetry = viewModel::retry, onRemove = viewModel::remove)
+                    FilledTonalIconButton(
+                        onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.compose_add_media))
+                    }
+                }
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -121,7 +155,8 @@ fun ComposeRoute(
                 actions = {
                     Button(
                         onClick = viewModel::post,
-                        enabled = state.canWrite && !state.sending && viewModel.text.text.isNotBlank(),
+                        enabled =
+                            state.canWrite && !state.sending && !state.uploading && viewModel.text.text.isNotBlank(),
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
@@ -175,4 +210,70 @@ fun ComposeRoute(
     }
 }
 
+/** Picked media with their upload state: a spinner, a retry on failure, and remove. */
+@Composable
+private fun Attachments(
+    attachments: List<Attachment>,
+    onRetry: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+) {
+    if (attachments.isEmpty()) return
+    Column {
+        val failure = attachments.firstNotNullOfOrNull { it.failure }
+        if (failure != null) {
+            Text(
+                if (failure.isEmpty()) {
+                    stringResource(R.string.compose_read_only)
+                } else {
+                    stringResource(R.string.compose_upload_failed, failure)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                maxLines = 3,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            items(attachments, key = { it.id }) { attachment ->
+                Box(
+                    Modifier
+                        .size(THUMB_SIZE)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = attachment.uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    when {
+                        attachment.uploading -> {
+                            LoadingIndicator(Modifier.size(LOADING_SIZE))
+                        }
+
+                        attachment.failure != null -> {
+                            FilledTonalIconButton(onClick = { onRetry(attachment.id) }) {
+                                Icon(Icons.Filled.Refresh, stringResource(R.string.compose_retry))
+                            }
+                        }
+                    }
+                    if (!attachment.uploading) {
+                        FilledTonalIconButton(
+                            onClick = { onRemove(attachment.id) },
+                            modifier = Modifier.align(Alignment.TopEnd).size(REMOVE_SIZE),
+                        ) {
+                            Icon(Icons.Filled.Close, stringResource(R.string.compose_remove), Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private val LOADING_SIZE = 24.dp
+private val THUMB_SIZE = 72.dp
+private val REMOVE_SIZE = 28.dp
+private const val MAX_PICK = 8

@@ -47,6 +47,18 @@ class MediaTest {
     }
 
     @Test
+    fun `encodes what it decodes`() {
+        val red = IntArray(16 * 16) { 0xFFCC2020.toInt() }
+        val hash = Blurhash.encode(red, 16, 16)
+        assertEquals(4 + 2 * 4 * 3, hash.length)
+        val back = Blurhash.decode(hash, 2, 2)!!
+        back.forEach { pixel ->
+            assertEquals(0xCC.toDouble(), ((pixel shr 16) and 255).toDouble(), 3.0)
+            assertEquals(0x20.toDouble(), (pixel and 255).toDouble(), 3.0)
+        }
+    }
+
+    @Test
     fun `rejects malformed blurhashes`() {
         assertNull(Blurhash.decode("LEHV6nWB2yk8", 4, 3))
         assertNull(Blurhash.decode("!!!!!!", 4, 3))
