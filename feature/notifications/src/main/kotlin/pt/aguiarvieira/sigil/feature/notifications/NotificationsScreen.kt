@@ -181,7 +181,7 @@ private fun GroupItem(
                             name = item.actorName,
                             picture = item.actorPicture,
                             size = 32.dp,
-                            modifier = Modifier.clickable { onOpenProfile(item.actor) },
+                            modifier = Modifier.clickable(enabled = !item.anonymous) { onOpenProfile(item.actor) },
                         )
                     }
                 }
@@ -236,7 +236,8 @@ private fun KindBadge(group: NotificationGroup) {
 
 @Composable
 private fun headline(group: NotificationGroup): String {
-    val first = group.latest.displayName()
+    val first =
+        if (group.latest.anonymous) stringResource(R.string.notifications_anonymous) else group.latest.displayName()
     val others = group.items.distinctBy { it.actor }.size - 1
     return when (group.kind) {
         NotificationKind.Reply -> {

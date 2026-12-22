@@ -179,7 +179,10 @@ class NostrRepository
             if (keys.isEmpty()) {
                 flowOf(emptyMap())
             } else {
-                dao.profiles(keys).map { rows -> rows.mapNotNull { it.toProfile() }.associateBy { it.key.hex } }
+                // In chunks: SQLite caps how many values one query may bind.
+                combine(keys.distinct().chunked(PROFILE_CHUNK).map(dao::profiles)) { chunks ->
+                    chunks.asList().flatMap { rows -> rows.mapNotNull { it.toProfile() } }.associateBy { it.key.hex }
+                }
             }
 
         /** [noteId]'s whole thread, root first; follows the root as soon as the note itself is known. */
@@ -204,6 +207,9 @@ class NostrRepository
     }
 
 private const val MSATS_PER_SAT = 1000L
+
+/** Keys per profile query, well under SQLite's bound-value cap. */
+private const val PROFILE_CHUNK = 500
 
 private fun String.toRelays(): List<RelayUrl> = lineSequence().mapNotNull(RelayUrl::parse).toList()
 

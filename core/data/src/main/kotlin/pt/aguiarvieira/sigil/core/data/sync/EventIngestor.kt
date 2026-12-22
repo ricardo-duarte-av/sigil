@@ -108,11 +108,8 @@ class EventIngestor
 
                 ZapReceipts.KIND -> {
                     ZapReceipts
-                        .parse(
-                            event.id,
-                            event.createdAt,
-                            event.tags.map { it.toList() }
-                        )?.let { dao.insertZap(it) }
+                        .parse(event.id, event.createdAt, event.tags.map { it.toList() }, signer = event.pubKey)
+                        ?.let { dao.insertZap(it) }
                 }
 
                 NostrContent.KIND_ARTICLE -> {
@@ -234,7 +231,8 @@ class EventIngestor
                 banner = field("banner"),
                 about = field("about"),
                 nip05 = field("nip05"),
-                lud16 = field("lud16"),
+                // Older profiles carry a bech32 LNURL (LUD-06) instead; Lnurl resolves either.
+                lud16 = field("lud16", "lud06"),
                 website = field("website"),
             )
         }

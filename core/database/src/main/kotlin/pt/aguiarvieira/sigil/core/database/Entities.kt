@@ -96,6 +96,10 @@ data class ZapEntity(
     val msats: Long,
     val comment: String,
     val createdAt: Long,
+    /** Who signed the receipt: it counts only once that's the recipient's lightning service. */
+    val signer: String = "",
+    /** [signer] was checked against the recipient's LNURL `nostrPubkey` (NIP-57 appendix F). */
+    val verified: Boolean = false,
 )
 
 /** A NIP-09 deletion: [id] was retracted by its author, [pubkey]. Kept so a relay can't bring it back. */
@@ -240,6 +244,8 @@ data class NotificationRow(
     val noteContent: String?,
     /** For zaps (kind 9735): how much, in millisats; 0 otherwise. */
     val msats: Long = 0,
+    /** An anonymous zap: [actor] is then the lightning service that signed its receipt, not the sender. */
+    val anonymous: Boolean = false,
 )
 
 /** A NIP-23 long-form article: the newest version per author and `d` tag. */

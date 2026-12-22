@@ -48,6 +48,8 @@ data class Notification(
     val noteContent: String?,
     /** For [NotificationKind.Zap]: how many sats. */
     val sats: Long = 0,
+    /** An anonymous zap: nobody to name or open. */
+    val anonymous: Boolean = false,
 )
 
 /**
@@ -150,13 +152,14 @@ class Notifications
                 id,
                 kind,
                 key,
-                actorName,
-                actorPicture,
+                actorName.takeUnless { anonymous },
+                actorPicture.takeUnless { anonymous },
                 createdAt,
                 noteId,
                 content,
                 noteContent,
                 sats = msats / MSATS_PER_SAT,
+                anonymous = anonymous,
             )
         }
 

@@ -33,4 +33,5 @@
         <item quantity="one">%1$s and %2$d more zapped you %3$d sat</item>
         <item quantity="other">%1$s and %2$d more zapped you %3$d sats</item>
     </plurals>
+    <string name="notifications_anonymous">Someone anonymous</string>
 </resources>

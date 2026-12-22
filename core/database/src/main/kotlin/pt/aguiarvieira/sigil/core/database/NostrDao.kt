@@ -141,6 +141,29 @@ interface NostrDao {
         before: Long,
     )
 
+    /** Recipients with receipts not yet checked against their lightning service. */
+    @Query("SELECT DISTINCT recipient FROM zaps WHERE verified = 0 LIMIT :limit")
+    fun unverifiedZapRecipients(limit: Int): Flow<List<String>>
+
+    /** [recipient]'s lightning service signs as [signer]: its receipts count, any others go. */
+    @Transaction
+    suspend fun settleZaps(
+        recipient: String,
+        signer: String,
+    ) {
+        markZapsVerified(recipient, signer)
+        deleteUnverifiedZaps(recipient)
+    }
+
+    @Query("UPDATE zaps SET verified = 1 WHERE recipient = :recipient AND signer = :signer AND verified = 0")
+    suspend fun markZapsVerified(
+        recipient: String,
+        signer: String,
+    )
+
+    @Query("DELETE FROM zaps WHERE recipient = :recipient AND verified = 0")
+    suspend fun deleteUnverifiedZaps(recipient: String)
+
     /** Keeps a poll response unless the same person's newer one is stored. */
     @Query(
         """
@@ -361,11 +384,11 @@ interface NostrDao {
     }
 
     /** Sats per zapped note, over every receipt the cache holds. */
-    @Query("SELECT noteId, SUM(msats) AS msats FROM zaps WHERE noteId IS NOT NULL GROUP BY noteId")
+    @Query("SELECT noteId, SUM(msats) AS msats FROM zaps WHERE noteId IS NOT NULL AND verified = 1 GROUP BY noteId")
     fun zapTotals(): Flow<List<ZapTotal>>
 
     /** Notes [sender] has zapped (as far as the receipts seen say). */
-    @Query("SELECT DISTINCT noteId FROM zaps WHERE sender = :sender AND noteId IS NOT NULL")
+    @Query("SELECT DISTINCT noteId FROM zaps WHERE sender = :sender AND noteId IS NOT NULL AND verified = 1")
     fun zappedBy(sender: String): Flow<List<String>>
 
     /** [pubkey]'s reactions, the newest per note first. */
@@ -513,15 +536,16 @@ interface NostrDao {
             t.content AS noteContent
         FROM (
             SELECT id, kind, pubkey AS actor, createdAt,
-                CASE WHEN kind = 1 THEN id ELSE repostedId END AS noteId, content, 0 AS msats
+                CASE WHEN kind = 1 THEN id ELSE repostedId END AS noteId, content, 0 AS msats, 0 AS anonymous
             FROM notes
             WHERE kind IN (1, 6, 16) AND pubkey != :me AND tags LIKE :pTag
             UNION ALL
-            SELECT id, 7 AS kind, pubkey AS actor, createdAt, noteId, content, 0 AS msats
+            SELECT id, 7 AS kind, pubkey AS actor, createdAt, noteId, content, 0 AS msats, 0 AS anonymous
             FROM reactions WHERE noteAuthor = :me AND pubkey != :me
             UNION ALL
-            SELECT id, 9735 AS kind, COALESCE(sender, '') AS actor, createdAt, noteId, comment AS content, msats
-            FROM zaps WHERE recipient = :me AND (sender IS NULL OR sender != :me)
+            SELECT id, 9735 AS kind, COALESCE(sender, signer) AS actor, createdAt, noteId, comment AS content, msats,
+                sender IS NULL AS anonymous
+            FROM zaps WHERE recipient = :me AND verified = 1 AND (sender IS NULL OR sender != :me)
         ) x
         LEFT JOIN profiles p ON p.pubkey = x.actor
         LEFT JOIN notes t ON t.id = x.noteId
@@ -542,7 +566,7 @@ interface NostrDao {
             UNION ALL
             SELECT id FROM reactions WHERE noteAuthor = :me AND pubkey != :me AND createdAt > :since
             UNION ALL
-            SELECT id FROM zaps WHERE recipient = :me AND (sender IS NULL OR sender != :me) AND createdAt > :since
+            SELECT id FROM zaps WHERE recipient = :me AND verified = 1 AND (sender IS NULL OR sender != :me) AND createdAt > :since
         )
         """,
     )

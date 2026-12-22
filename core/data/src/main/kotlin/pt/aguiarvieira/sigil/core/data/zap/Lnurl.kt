@@ -42,8 +42,28 @@ class Lnurl
     constructor() {
         private val http by lazy { OkHttpClient.Builder().callTimeout(TIMEOUT_S, TimeUnit.SECONDS).build() }
 
-        /** `name@domain` → its pay endpoint, from `https://domain/.well-known/lnurlp/name`. */
+        /**
+         * A lightning address (`name@domain`, LUD-16) or a bech32 `lnurl1…` (LUD-06) → its pay
+         * endpoint.
+         */
         suspend fun resolve(address: String): LnurlPay {
+            val url = LnurlBech32.decode(address) ?: wellKnown(address)
+            val json = get(url)
+            val callback =
+                json.string("callback")?.toHttpUrlOrNull()?.takeIf { it.isHttps }
+                    ?: lnurlError("${url.host} gave no usable payment endpoint")
+            return LnurlPay(
+                callback = callback,
+                minMsats = json.long("minSendable") ?: 1,
+                maxMsats = json.long("maxSendable") ?: Long.MAX_VALUE,
+                allowsNostr = (json["allowsNostr"] as? JsonPrimitive)?.booleanOrNull == true,
+                nostrPubkey = json.string("nostrPubkey"),
+                commentAllowed = json.long("commentAllowed")?.toInt() ?: 0,
+            )
+        }
+
+        /** `name@domain` → `https://domain/.well-known/lnurlp/name`. */
+        private fun wellKnown(address: String): HttpUrl {
             val (name, domain) =
                 address
                     .trim()
@@ -59,18 +79,7 @@ class Lnurl
                     .addPathSegments(".well-known/lnurlp")
                     .addPathSegment(name)
                     .build()
-            val json = get(url)
-            val callback =
-                json.string("callback")?.toHttpUrlOrNull()?.takeIf { it.isHttps }
-                    ?: lnurlError("$domain gave no usable payment endpoint")
-            return LnurlPay(
-                callback = callback,
-                minMsats = json.long("minSendable") ?: 1,
-                maxMsats = json.long("maxSendable") ?: Long.MAX_VALUE,
-                allowsNostr = (json["allowsNostr"] as? JsonPrimitive)?.booleanOrNull == true,
-                nostrPubkey = json.string("nostrPubkey"),
-                commentAllowed = json.long("commentAllowed")?.toInt() ?: 0,
-            )
+            return url
         }
 
         /**

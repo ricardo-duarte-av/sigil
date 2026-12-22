@@ -37,4 +37,5 @@
         <item quantity="many">%1$s e mais %2$d enviaram-lhe zaps de %3$d sats</item>
         <item quantity="other">%1$s e mais %2$d enviaram-lhe zaps de %3$d sats</item>
     </plurals>
+    <string name="notifications_anonymous">Alguém anónimo</string>
 </resources>

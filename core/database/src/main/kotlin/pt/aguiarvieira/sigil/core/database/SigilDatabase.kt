@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
         PeopleListEntity::class,
         PollVoteEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class SigilDatabase : RoomDatabase() {
@@ -63,7 +63,10 @@ abstract class SigilDatabase : RoomDatabase() {
                     MIGRATION_6_7,
                     MIGRATION_7_8,
                     MIGRATION_8_9,
-                    MIGRATION_9_10
+                    MIGRATION_9_10,
+                    MIGRATION_10_11,
+                    MIGRATION_11_12,
+                    MIGRATION_12_13,
                 ).fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
@@ -179,5 +182,18 @@ internal val MIGRATION_11_12 =
                 `createdAt` INTEGER NOT NULL, `options` TEXT NOT NULL, PRIMARY KEY(`pollId`, `pubkey`))
                 """.trimIndent(),
             )
+        }
+    }
+
+/**
+ * Zap receipts remember who signed them, and count once that's the recipient's lightning service.
+ * Receipts stored before were never checked: they go, and are fetched (and checked) again.
+ */
+internal val MIGRATION_12_13 =
+    object : Migration(12, 13) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE zaps ADD COLUMN signer TEXT NOT NULL DEFAULT ''")
+            connection.execSQL("ALTER TABLE zaps ADD COLUMN verified INTEGER NOT NULL DEFAULT 0")
+            connection.execSQL("DELETE FROM zaps")
         }
     }

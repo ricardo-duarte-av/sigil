@@ -14,20 +14,24 @@ object ZapReceipts {
     private val HEX_KEY = Regex("^[0-9a-f]{64}$")
 
     /**
-     * A receipt's row, or null when it can't be counted: no recipient, or no invoice amount. The
-     * sender and comment come from the zap request the receipt embeds (`description`); an
-     * anonymous zap has no sender.
+     * A receipt's row, or null when it can't be counted: no recipient, no invoice amount, or a zap
+     * request that names someone else or another amount. The sender and comment come from the zap
+     * request the receipt embeds (`description`); an anonymous zap has no sender. [signer] signed
+     * the receipt: it is checked later against the recipient's lightning service.
      */
     fun parse(
         id: String,
         createdAt: Long,
         tags: List<List<String>>,
+        signer: String = "",
     ): ZapEntity? {
         fun tag(name: String) = tags.firstOrNull { it.size > 1 && it[0] == name }?.get(1)
-        val recipient = tag("p")?.takeIf(HEX_KEY::matches) ?: return null
-        val msats = tag("bolt11")?.let(::amountMsats) ?: return null
+        val recipient = tag("p")?.takeIf(HEX_KEY::matches)
+        val msats = tag("bolt11")?.let(::amountMsats)
+        if (recipient == null || msats == null) return null
         val request = tag("description")?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-        val anonymous = request?.tags()?.any { it.firstOrNull() == "anon" } == true
+        val requestTags = request?.tags().orEmpty().takeIf { requestMatches(it, recipient, msats) } ?: return null
+        val anonymous = requestTags.any { it.firstOrNull() == "anon" }
         val sender =
             (tag("P") ?: request?.string("pubkey"))?.takeIf { HEX_KEY.matches(it) && !anonymous }
         return ZapEntity(
@@ -38,6 +42,7 @@ object ZapReceipts {
             msats = msats,
             comment = request?.string("content").orEmpty(),
             createdAt = createdAt,
+            signer = signer,
         )
     }
 
@@ -65,6 +70,18 @@ object ZapReceipts {
             "n" to BigDecimal("100"),
             "p" to BigDecimal("0.1"),
         )
+
+    /** The zap request asked to pay this recipient this much, when it says so at all. */
+    private fun requestMatches(
+        tags: List<List<String>>,
+        recipient: String,
+        msats: Long,
+    ): Boolean {
+        fun tag(name: String) = tags.firstOrNull { it.size > 1 && it[0] == name }?.get(1)
+        val named = tag("p")
+        val asked = tag("amount")?.toLongOrNull()
+        return (named == null || named == recipient) && (asked == null || asked == msats)
+    }
 
     private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 

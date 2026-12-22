@@ -23,6 +23,7 @@ import pt.aguiarvieira.sigil.background.SyncWorker
 import pt.aguiarvieira.sigil.background.SystemNotifications
 import pt.aguiarvieira.sigil.core.data.account.AccountStore
 import pt.aguiarvieira.sigil.core.data.settings.Settings
+import pt.aguiarvieira.sigil.core.data.zap.ZapVerifier
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -37,6 +38,8 @@ class SigilApplication :
     @Inject lateinit var system: SystemNotifications
 
     @Inject lateinit var settings: Settings
+
+    @Inject lateinit var zapVerifier: ZapVerifier
 
     private val scope = MainScope()
 
@@ -53,6 +56,7 @@ class SigilApplication :
     override fun onCreate() {
         super.onCreate()
         SystemNotifications.createChannels(this)
+        zapVerifier.start()
         scope.launch {
             settings.values.map { it.backgroundChecks }.distinctUntilChanged().collect { on ->
                 if (on) SyncWorker.schedule(this@SigilApplication) else SyncWorker.cancel(this@SigilApplication)

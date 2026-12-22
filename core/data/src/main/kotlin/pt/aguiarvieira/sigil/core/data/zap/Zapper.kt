@@ -50,7 +50,7 @@ class Zapper
                 .first()
                 ?.lud16
                 ?.trim()
-                ?.takeIf { it.contains('@') }
+                ?.takeIf { it.contains('@') || LnurlBech32.decode(it) != null }
 
         suspend fun zap(
             recipient: PublicKey,

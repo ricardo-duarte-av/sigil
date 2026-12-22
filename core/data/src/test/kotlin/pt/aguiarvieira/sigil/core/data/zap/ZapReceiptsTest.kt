@@ -49,4 +49,15 @@ class ZapReceiptsTest {
         assertNull(anon!!.sender)
         assertNull(ZapReceipts.parse("id", 1, listOf(listOf("p", alice))))
     }
+
+    @Test
+    fun `a receipt whose request names someone else or another amount is dropped`() {
+        val other = """{"pubkey":"$bob","content":"","tags":[["p","$bob"]]}"""
+        assertNull(ZapReceipts.parse("id", 1, listOf(listOf("p", alice), listOf("bolt11", "lnbc1u1pjx"), listOf("description", other))))
+        val cheaper = """{"pubkey":"$bob","content":"","tags":[["p","$alice"],["amount","1000"]]}"""
+        assertNull(ZapReceipts.parse("id", 1, listOf(listOf("p", alice), listOf("bolt11", "lnbc1u1pjx"), listOf("description", cheaper))))
+        val right = """{"pubkey":"$bob","content":"","tags":[["p","$alice"],["amount","100000"]]}"""
+        val zap = ZapReceipts.parse("id", 1, listOf(listOf("p", alice), listOf("bolt11", "lnbc1u1pjx"), listOf("description", right)), "s")
+        assertEquals("s", zap?.signer)
+    }
 }

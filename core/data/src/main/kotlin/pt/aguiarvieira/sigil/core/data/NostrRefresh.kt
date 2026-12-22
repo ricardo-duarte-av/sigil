@@ -28,8 +28,11 @@ import pt.aguiarvieira.sigil.core.relay.RelayMessage
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The most followers [NostrRefresh.followers] asks for; a list that long may be cut short. */
-const val FOLLOWERS_LIMIT = 1000
+/** The most followers [NostrRefresh.followers] gathers; a list that long may be cut short. */
+const val FOLLOWERS_LIMIT = 10_000
+
+/** Follow lists asked for per page while gathering followers. */
+private const val FOLLOWERS_PAGE = 1000
 
 /**
  * Fills the cache from relays for what screens show. Each `sync*` returns when the relays have
@@ -124,15 +127,27 @@ class NostrRefresh
          */
         suspend fun followers(key: PublicKey): List<String> {
             val found = linkedSetOf<String>()
-            sync.fetch(
-                DefaultRelays.indexers + DefaultRelays.starters,
-                listOf(
-                    Filter(kinds = listOf(KIND_FOLLOWS), tags = mapOf("p" to listOf(key.hex)), limit = FOLLOWERS_LIMIT)
-                ),
+            var until: Long? = null
+            // Page back through time: relays send at most a page of follow lists per ask.
+            while (found.size < FOLLOWERS_LIMIT) {
+                val before = found.size
+                var oldest = Long.MAX_VALUE
+                val filter =
+                    Filter(
+                        kinds = listOf(KIND_FOLLOWS),
+                        tags = mapOf("p" to listOf(key.hex)),
+                        until = until,
+                        limit = FOLLOWERS_PAGE,
+                    )
                 // Only who wrote them matters: their whole follow lists would just bloat the cache.
-                ingest = false,
-            ) { found += it.pubKey }
-            syncMissingProfiles(found)
+                sync.fetch(DefaultRelays.indexers + DefaultRelays.starters, listOf(filter), ingest = false) {
+                    found += it.pubKey
+                    oldest = minOf(oldest, it.createdAt)
+                }
+                if (found.size == before || oldest == Long.MAX_VALUE) break
+                until = oldest - 1
+            }
+            syncMissingProfiles(found.take(FOLLOWERS_PAGE))
             return found.toList()
         }
 
