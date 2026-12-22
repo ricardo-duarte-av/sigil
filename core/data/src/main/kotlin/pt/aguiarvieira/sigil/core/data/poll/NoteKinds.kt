@@ -36,6 +36,16 @@ object NoteKinds {
     /** NIP-94 file metadata: a file shared with its description. */
     const val KIND_FILE = 1063
     private val FILE_FIELDS = setOf("url", "m", "dim", "blurhash", "alt")
+
+    /** NIP-68 picture posts (Olas and the like): one or more images, each with an `imeta` tag. */
+    const val KIND_PICTURE = 20
+
+    /** NIP-71 video posts, normal and short (portrait) ones. */
+    const val KIND_VIDEO = 21
+    const val KIND_SHORT_VIDEO = 22
+
+    /** Kinds whose media lives only in `imeta` tags, shown as notes by [mediaPost]. */
+    val MEDIA_POST_KINDS = setOf(KIND_PICTURE, KIND_VIDEO, KIND_SHORT_VIDEO)
     private const val MAX_OPTIONS = 20
 
     fun poll(tags: List<List<String>>): Poll? {
@@ -66,6 +76,39 @@ object NoteKinds {
         val url = fields.firstOrNull { it[0] == "url" }?.get(1) ?: return content to tags
         val text = listOf(content.trim(), url).filter { it.isNotEmpty() }.joinToString("\n\n")
         return text to tags + listOf(listOf("imeta") + fields.map { "${it[0]} ${it[1]}" })
+    }
+
+    /**
+     * A picture or video post as a note's content: its title, its description, then the URL of
+     * each picture (or of the video's first variant: the others are the same video in other
+     * sizes), so they show like any attachment. The `imeta` tags already describe them.
+     */
+    fun mediaPost(
+        kind: Int,
+        content: String,
+        tags: List<List<String>>,
+    ): String {
+        val urls =
+            tags
+                .filter { it.firstOrNull() == "imeta" }
+                .mapNotNull { tag ->
+                    tag
+                        .drop(1)
+                        .firstOrNull { it.startsWith("url ") }
+                        ?.substringAfter(' ')
+                        ?.trim()
+                }.filter { it.startsWith("https://") || it.startsWith("http://") }
+                .distinct()
+                .let { if (kind == KIND_PICTURE) it else it.take(1) }
+                .filter { it !in content }
+        val title =
+            tags
+                .firstOrNull { it.size > 1 && it[0] == "title" }
+                ?.get(1)
+                ?.trim()
+                .orEmpty()
+        val description = content.trim().takeUnless { it == title }.orEmpty()
+        return (listOf(title, description) + urls).filter { it.isNotEmpty() }.joinToString("\n\n")
     }
 
     fun highlight(tags: List<List<String>>): Highlight {

@@ -27,6 +27,24 @@ class NoteKindsTest {
     }
 
     @Test
+    fun `a picture post shows every picture, a video only its first variant`() {
+        val tags =
+            listOf(
+                listOf("title", "Sunset"),
+                listOf("imeta", "url https://x.example/a.jpg", "m image/jpeg"),
+                listOf("imeta", "url https://x.example/b.jpg", "m image/jpeg"),
+            )
+        assertEquals(
+            "Sunset\n\nAt the beach\n\nhttps://x.example/a.jpg\n\nhttps://x.example/b.jpg",
+            NoteKinds.mediaPost(NoteKinds.KIND_PICTURE, "At the beach", tags),
+        )
+        assertEquals(
+            "Sunset\n\nhttps://x.example/a.jpg",
+            NoteKinds.mediaPost(NoteKinds.KIND_VIDEO, "Sunset", tags),
+        )
+    }
+
+    @Test
     fun `a single choice response counts its first pick only`() {
         val tags = listOf(listOf("e", "x"), listOf("response", "b"), listOf("response", "a"))
         assertEquals(listOf("b"), NoteKinds.responses(tags, multiple = false))

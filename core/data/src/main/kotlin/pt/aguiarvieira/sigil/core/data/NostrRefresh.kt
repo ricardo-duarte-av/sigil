@@ -269,6 +269,9 @@ class NostrRefresh
                     NoteKinds.KIND_POLL,
                     NoteKinds.KIND_HIGHLIGHT,
                     NoteKinds.KIND_FILE,
+                    NoteKinds.KIND_PICTURE,
+                    NoteKinds.KIND_VIDEO,
+                    NoteKinds.KIND_SHORT_VIDEO,
                 )
             val ACCOUNT_KINDS =
                 listOf(

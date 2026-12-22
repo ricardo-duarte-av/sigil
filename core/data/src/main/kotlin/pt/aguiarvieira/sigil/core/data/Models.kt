@@ -108,7 +108,12 @@ internal fun NoteRow.toNote(): Note? {
     if (repostedId == null && MachinePayload.matches(content)) return null
     val author = PublicKey.parse(pubkey) ?: return null
     val stored = if (repostedId == null) EventIngestor.tagsFromJson(tags) else emptyList()
-    val (text, tagList) = if (kind == NoteKinds.KIND_FILE) NoteKinds.file(content, stored) else content to stored
+    val (text, tagList) =
+        when (kind) {
+            NoteKinds.KIND_FILE -> NoteKinds.file(content, stored)
+            in NoteKinds.MEDIA_POST_KINDS -> NoteKinds.mediaPost(kind, content, stored) to stored
+            else -> content to stored
+        }
     return Note(
         id = id,
         author = author,
