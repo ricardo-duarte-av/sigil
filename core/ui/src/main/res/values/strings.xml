@@ -102,4 +102,11 @@
     <string name="live_label">Live stream</string>
     <string name="calendar_label">Event</string>
     <string name="community_label">Community</string>
+    <string name="highlight_title">Highlight</string>
+    <string name="highlight_hint">Highlights are public. To pick a passage, select it, tap Copy, then Highlight: the copied text fills in here.</string>
+    <string name="highlight_passage">Passage</string>
+    <string name="highlight_comment">Your comment (optional)</string>
+    <string name="highlight_publish">Publish</string>
+    <string name="highlight_done">Highlighted.</string>
+    <string name="action_highlight">Highlight</string>
 </resources>

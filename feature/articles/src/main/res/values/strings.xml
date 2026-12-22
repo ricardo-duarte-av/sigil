@@ -21,4 +21,5 @@
     <string name="editor_read_only">This account can\'t sign.</string>
     <string name="editor_upload_failed">The image couldn\'t be uploaded.</string>
     <string name="article_edit">Edit</string>
+    <string name="article_highlight">Highlight a passage</string>
 </resources>

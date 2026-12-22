@@ -21,4 +21,5 @@
     <string name="editor_read_only">Esta conta não pode assinar.</string>
     <string name="editor_upload_failed">Não foi possível carregar a imagem.</string>
     <string name="article_edit">Editar</string>
+    <string name="article_highlight">Destacar uma passagem</string>
 </resources>

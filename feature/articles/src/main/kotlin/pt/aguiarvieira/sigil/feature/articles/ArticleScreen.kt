@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,8 +29,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,11 +55,13 @@ import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.vitorpamplona.quartz.nip19Bech32.entities.NAddress
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.article.Article
+import pt.aguiarvieira.sigil.core.data.write.HighlightSource
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.ContentPart
 import pt.aguiarvieira.sigil.core.nostr.NostrContent
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.ArticleByline
+import pt.aguiarvieira.sigil.core.ui.HighlightSheet
 import pt.aguiarvieira.sigil.core.ui.LocalMediaPolicy
 import pt.aguiarvieira.sigil.core.ui.LocalOpenAddress
 import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
@@ -83,6 +90,15 @@ fun ArticleRoute(
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.article_copied)
+    var highlighting by rememberSaveable { mutableStateOf(false) }
+    val shown = state.article
+    if (highlighting && shown != null) {
+        HighlightSheet(
+            source = HighlightSource(author = author, address = "${NostrContent.KIND_ARTICLE}:$author:$d"),
+            text = shown.content,
+            onDismiss = { highlighting = false },
+        )
+    }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -94,6 +110,11 @@ fun ArticleRoute(
                     }
                 },
                 actions = {
+                    if (shown != null) {
+                        IconButton(onClick = { highlighting = true }) {
+                            Icon(Icons.Outlined.BorderColor, stringResource(R.string.article_highlight))
+                        }
+                    }
                     if (state.mine) {
                         IconButton(onClick = { onEdit(d) }) {
                             Icon(Icons.Outlined.Edit, stringResource(R.string.article_edit))
@@ -194,11 +215,13 @@ private fun ArticleBody(
         }
         ArticleByline(article)
         CompositionLocalProvider(LocalUriHandler provides links) {
-            Markdown(
-                content = article.content,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-                imageTransformer = if (autoLoad) Coil3ImageTransformerImpl else NoImages,
-            )
+            SelectionContainer {
+                Markdown(
+                    content = article.content,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                    imageTransformer = if (autoLoad) Coil3ImageTransformerImpl else NoImages,
+                )
+            }
         }
     }
 }

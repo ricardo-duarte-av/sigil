@@ -38,6 +38,7 @@ object SignerPermissions {
             PeopleLists.KIND_FOLLOW_SET,
             NoteKinds.KIND_POLL,
             NoteKinds.KIND_POLL_RESPONSE,
+            NoteKinds.KIND_HIGHLIGHT,
             Groups.KIND_CHAT,
             LiveChat.KIND_CHAT,
             UserStatuses.KIND,

@@ -104,4 +104,11 @@
     <string name="live_label">Transmissão em direto</string>
     <string name="calendar_label">Evento</string>
     <string name="community_label">Comunidade</string>
+    <string name="highlight_title">Destacar</string>
+    <string name="highlight_hint">Os destaques são públicos. Para escolher uma passagem, selecione-a, toque em Copiar e depois em Destacar: o texto copiado aparece aqui.</string>
+    <string name="highlight_passage">Passagem</string>
+    <string name="highlight_comment">O seu comentário (opcional)</string>
+    <string name="highlight_publish">Publicar</string>
+    <string name="highlight_done">Destacado.</string>
+    <string name="action_highlight">Destacar</string>
 </resources>

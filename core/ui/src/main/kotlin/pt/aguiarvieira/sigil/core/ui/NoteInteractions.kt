@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -68,6 +69,7 @@ import pt.aguiarvieira.sigil.core.data.CustomEmoji
 import pt.aguiarvieira.sigil.core.data.MuteTarget
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.Reaction
+import pt.aguiarvieira.sigil.core.data.write.HighlightSource
 
 /** What the action row under a note shows and does. */
 @Immutable
@@ -326,6 +328,31 @@ private class MenuEntry(
     val onClick: () -> Unit,
 )
 
+/** The report or highlight sheet a note's menu opened, if any. */
+@Composable
+private fun NoteSheets(
+    note: Note,
+    reporting: Boolean,
+    highlighting: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (reporting) {
+        ReportSheet(
+            person = note.author.hex,
+            name = note.authorName ?: note.author.shortNpub,
+            noteId = note.id,
+            onDismiss = onDismiss,
+        )
+    }
+    if (highlighting) {
+        HighlightSheet(
+            source = HighlightSource(author = note.author.hex, eventId = note.id),
+            text = note.content,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
 /**
  * Bookmark; mute the author or the thread, or report the note (others' notes); copy the link or
  * text; delete (own notes, after a confirmation).
@@ -340,6 +367,7 @@ private fun MoreMenu(
     var open by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
+    var highlighting by rememberSaveable { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val own = note.author.hex == interactions.me
@@ -379,6 +407,14 @@ private fun MoreMenu(
             )
             add(MenuEntry(stringResource(R.string.action_copy_text), Icons.Outlined.ContentCopy) { copy(note.content) })
             add(MenuEntry(stringResource(R.string.action_translate), Icons.Outlined.Translate, onTranslate))
+            if (interactions.me != null) {
+                add(
+                    MenuEntry(stringResource(R.string.action_highlight), Icons.Outlined.BorderColor) {
+                        highlighting =
+                            true
+                    }
+                )
+            }
             if (own) {
                 add(
                     MenuEntry(stringResource(R.string.action_delete), Icons.Outlined.Delete) { confirmDelete = true }
@@ -408,14 +444,10 @@ private fun MoreMenu(
             }
         }
     }
-    if (reporting) {
-        ReportSheet(
-            person = note.author.hex,
-            name = note.authorName ?: note.author.shortNpub,
-            noteId = note.id,
-            onDismiss = { reporting = false },
-        )
-    }
+    NoteSheets(note, reporting, highlighting, onDismiss = {
+        reporting = false
+        highlighting = false
+    })
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
