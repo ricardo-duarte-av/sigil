@@ -147,12 +147,12 @@ class FollowPackViewModel
         fun followAll() {
             val pack = state.value.pack ?: return
             val missing = pack.members.filter { it.hex !in state.value.followed }
-            if (missing.isNotEmpty()) write { actions.follow(*missing.toTypedArray()) }
+            if (missing.isNotEmpty()) write { actions.follow(missing) }
         }
 
         fun toggle(key: PublicKey) {
             val follow = key.hex !in state.value.followed
-            write { if (follow) actions.follow(key) else actions.unfollow(key) }
+            write { if (follow) actions.follow(listOf(key)) else actions.unfollow(key) }
         }
 
         private fun write(action: suspend () -> PublishOutcome) {

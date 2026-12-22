@@ -190,8 +190,8 @@ class NostrActions
             ) { tags -> tags.filterNot(matches) + if (add && !secret) listOf(tag) else emptyList() }
         }
 
-        /** Follows [keys] (one or many, as from a follow pack), skipping those already followed. */
-        suspend fun follow(vararg keys: PublicKey) =
+        /** Follows [keys] (one, or many from a follow pack), skipping those already followed. */
+        suspend fun follow(keys: Collection<PublicKey>) =
             editList(KIND_FOLLOWS, followList) { tags ->
                 tags + keys.filter { key -> tags.none { it.isPTagFor(key.hex) } }.map { listOf("p", it.hex) }
             }

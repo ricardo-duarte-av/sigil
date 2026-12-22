@@ -158,7 +158,7 @@ class ProfileViewModel
             viewModelScope.launch {
                 val message =
                     NoteInteractionsViewModel.writeAndReport(done = null) {
-                        if (follow) actions.follow(key) else actions.unfollow(key)
+                        if (follow) actions.follow(listOf(key)) else actions.unfollow(key)
                     }
                 followBusy.value = false
                 message?.let { _messages.send(it) }
