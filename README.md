@@ -13,12 +13,13 @@ a circle when you open the profile.
 
 | Home | Thread | Notifications | Profile |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/light/02-home.png" width="160"> | <img src="screenshots/light/03-thread.png" width="160"> | <img src="screenshots/light/05-notifications.png" width="160"> | <img src="screenshots/light/06-profile.png" width="160"> |
-| <img src="screenshots/dark/02-home.png" width="160"> | <img src="screenshots/dark/03-thread.png" width="160"> | <img src="screenshots/dark/05-notifications.png" width="160"> | <img src="screenshots/dark/06-profile.png" width="160"> |
+| <img src="screenshots/light/home.png" width="180"> | <img src="screenshots/light/thread.png" width="180"> | <img src="screenshots/light/notifications.png" width="180"> | <img src="screenshots/light/profile.png" width="180"> |
+| <img src="screenshots/dark/home.png" width="180"> | <img src="screenshots/dark/thread.png" width="180"> | <img src="screenshots/dark/notifications.png" width="180"> | <img src="screenshots/dark/profile.png" width="180"> |
 
-The [Screenshots workflow](.github/workflows/screenshots.yml) regenerates them on an Android 17
-emulator, browsing read-only as the `SCREENSHOT_NPUB` repository variable, and commits them to
-`screenshots/`: `gh workflow run screenshots.yml --ref main`.
+The people and notes in them are made up. The [Screenshots workflow](.github/workflows/screenshots.yml)
+draws the screens on the JVM (Robolectric and Roborazzi) from the sample data in
+`app/src/test/kotlin/pt/aguiarvieira/sigil/screenshots/SampleData.kt`, with no relay or network involved, and
+commits them to `screenshots/`: `gh workflow run screenshots.yml --ref main`.
 
 ## Build
 

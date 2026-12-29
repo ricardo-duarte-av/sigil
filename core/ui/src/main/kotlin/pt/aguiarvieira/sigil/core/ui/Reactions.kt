@@ -30,12 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.emptyFlow
 import pt.aguiarvieira.sigil.core.data.CustomEmoji
 import pt.aguiarvieira.sigil.core.data.Reaction
 
@@ -135,7 +137,10 @@ internal fun ReactionTallies(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val tallies by remember(noteId) { context.reactions().tallies(noteId) }.collectAsStateWithLifecycle(emptyList())
+    val inspection = LocalInspectionMode.current
+    val tallies by remember(noteId) {
+        if (inspection) emptyFlow() else context.reactions().tallies(noteId)
+    }.collectAsStateWithLifecycle(emptyList())
     if (tallies.isEmpty()) return
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tallies.forEach { tally ->

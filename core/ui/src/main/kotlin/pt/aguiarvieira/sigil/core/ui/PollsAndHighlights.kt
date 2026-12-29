@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,8 @@ internal fun PollView(
     modifier: Modifier = Modifier,
 ) {
     val poll = note.poll ?: return
+    // Previews and screenshot tests have no poll store to count votes in.
+    if (LocalInspectionMode.current) return
     val context = LocalContext.current
     val polls = remember { context.polls() }
     val results by remember(note.id) { polls.results(note) }.collectAsStateWithLifecycle(PollResults())

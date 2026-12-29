@@ -75,10 +75,31 @@ fun NotificationsRoute(
     modifier: Modifier = Modifier,
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    NotificationsScreen(
+        state = state,
+        onRefresh = viewModel::refresh,
+        onOpenNote = onOpenNote,
+        onOpenProfile = onOpenProfile,
+        onTestBackground = onTestBackground,
+        modifier = modifier,
+    )
+}
+
+/** The notifications as [state] has them: no view model, so previews and screenshot tests can draw them. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun NotificationsScreen(
+    state: NotificationsState,
+    onRefresh: () -> Unit,
+    onOpenNote: (String, PublicKey?) -> Unit,
+    onOpenProfile: (PublicKey) -> Unit,
+    onTestBackground: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val snackbar = LocalSnackbar.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val state by viewModel.state.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pull = rememberPullToRefreshState()
     Scaffold(
@@ -106,7 +127,7 @@ fun NotificationsRoute(
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.refreshing,
-            onRefresh = viewModel::refresh,
+            onRefresh = onRefresh,
             state = pull,
             modifier = Modifier.padding(top = padding.calculateTopPadding()),
             indicator = {

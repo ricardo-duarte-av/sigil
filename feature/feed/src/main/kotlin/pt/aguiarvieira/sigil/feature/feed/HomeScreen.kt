@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -72,12 +73,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.data.lists.PeopleList
-import pt.aguiarvieira.sigil.core.data.live.LiveStream
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.ArticleCard
 import pt.aguiarvieira.sigil.core.ui.LocalOpenArticle
 import pt.aguiarvieira.sigil.core.ui.NoteCard
+import pt.aguiarvieira.sigil.core.ui.NoteInteractions
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /**
@@ -102,16 +103,60 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    HomeScreen(
+        state = state,
+        interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote),
+        liveStrip = { LiveStrip(onOpen = { onOpenLive(it.owner, it.d) }) },
+        onSelect = viewModel::select,
+        onRefresh = viewModel::refresh,
+        onLoadMore = viewModel::loadMore,
+        onOpenNote = onOpenNote,
+        onOpenProfile = onOpenProfile,
+        onOpenRelays = onOpenRelays,
+        onOpenSearch = onOpenSearch,
+        onOpenCommunities = onOpenCommunities,
+        onFindPeople = onOpenFollowPacks,
+        onCompose = onCompose,
+        onWriteArticle = onWriteArticle,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Home as [state] has it: no view model, so previews and screenshot tests can draw it.
+ * [liveStrip] heads the Following feed (the live streams, which load on their own).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun HomeScreen(
+    state: HomeState,
+    interactions: NoteInteractions?,
+    liveStrip: @Composable () -> Unit,
+    onSelect: (Feed) -> Unit,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenNote: (String, PublicKey?) -> Unit,
+    onOpenProfile: (PublicKey) -> Unit,
+    onOpenRelays: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCommunities: () -> Unit,
+    onFindPeople: () -> Unit,
+    onCompose: () -> Unit,
+    onWriteArticle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val topBarScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var toolbarExpanded by rememberSaveable { mutableStateOf(true) }
     val listState = rememberLazyListState()
-    val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
+    // The effects below outlive one composition: they call whatever callbacks are current.
+    val select by rememberUpdatedState(onSelect)
+    val loadMore by rememberUpdatedState(onLoadMore)
     val openArticle = LocalOpenArticle.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = SWITCHER.indexOf(state.feed).coerceAtLeast(0)) { SWITCHER.size }
     // A swipe (or a tab) that settles on a page shows that feed; a list or hashtag chip keeps the page.
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.drop(1).collect { viewModel.select(SWITCHER[it]) }
+        snapshotFlow { pager.settledPage }.drop(1).collect { select(SWITCHER[it]) }
     }
 
     val nearEnd by remember {
@@ -123,7 +168,7 @@ fun HomeRoute(
             last >= listState.layoutInfo.totalItemsCount - LOAD_MORE_AHEAD
         }
     }
-    LaunchedEffect(nearEnd) { if (nearEnd) viewModel.loadMore() }
+    LaunchedEffect(nearEnd) { if (nearEnd) loadMore() }
 
     Scaffold(
         modifier = modifier.nestedScroll(topBarScroll.nestedScrollConnection),
@@ -142,7 +187,7 @@ fun HomeRoute(
                     selected = SWITCHER.indexOf(state.feed),
                     onSelect = { page ->
                         // Back from a list or hashtag to the tab already under it: no swipe to wait for.
-                        if (page == pager.currentPage) viewModel.select(SWITCHER[page])
+                        if (page == pager.currentPage) onSelect(SWITCHER[page])
                         scope.launch { pager.animateScrollToPage(page) }
                     },
                 )
@@ -166,10 +211,10 @@ fun HomeRoute(
             FeedPage(
                 state = state,
                 listState = listState,
-                onRefresh = viewModel::refresh,
-                onSelect = viewModel::select,
-                onOpenLive = { onOpenLive(it.owner, it.d) },
-                onFindPeople = onOpenFollowPacks,
+                onRefresh = onRefresh,
+                onSelect = onSelect,
+                liveStrip = liveStrip,
+                onFindPeople = onFindPeople,
                 bottomPadding = padding.calculateBottomPadding() + TOOLBAR_CLEARANCE,
                 listModifier =
                     Modifier.floatingToolbarVerticalNestedScroll(
@@ -246,7 +291,7 @@ private fun FeedPage(
     listState: LazyListState,
     onRefresh: () -> Unit,
     onSelect: (Feed) -> Unit,
-    onOpenLive: (LiveStream) -> Unit,
+    liveStrip: @Composable () -> Unit,
     onFindPeople: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
@@ -274,7 +319,7 @@ private fun FeedPage(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.feed == Feed.Following) {
-                item(key = "live") { LiveStrip(onOpen = onOpenLive) }
+                item(key = "live") { liveStrip() }
             }
             if (state.hashtags.isNotEmpty() || state.lists.isNotEmpty()) {
                 item(key = "hashtags") { FeedChips(state.lists, state.hashtags, state.feed, onSelect) }

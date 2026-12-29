@@ -33,6 +33,7 @@ import pt.aguiarvieira.sigil.core.data.Note
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
 import pt.aguiarvieira.sigil.core.ui.NoteCard
+import pt.aguiarvieira.sigil.core.ui.NoteInteractions
 import pt.aguiarvieira.sigil.core.ui.rememberNoteInteractions
 
 /** A note in its thread: the root first, replies in time order, the opened note emphasized. */
@@ -51,9 +52,28 @@ fun ThreadRoute(
         hiltViewModel<ThreadViewModel, ThreadViewModel.Factory>(key = noteId) { it.create(noteId, author) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    val interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote)
+    ThreadScreen(
+        state = state,
+        interactions = rememberNoteInteractions(onReply = onReply, onQuote = onQuote),
+        onBack = onBack,
+        onOpenNote = onOpenNote,
+        onOpenProfile = onOpenProfile,
+        modifier = modifier,
+    )
+}
 
+/** The thread as [state] has it: no view model, so previews and screenshot tests can draw it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ThreadScreen(
+    state: ThreadState,
+    interactions: NoteInteractions?,
+    onBack: () -> Unit,
+    onOpenNote: (String, PublicKey?) -> Unit,
+    onOpenProfile: (PublicKey) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {

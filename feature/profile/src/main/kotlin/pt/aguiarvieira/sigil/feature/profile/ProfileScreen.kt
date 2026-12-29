@@ -114,6 +114,7 @@ import pt.aguiarvieira.sigil.core.ui.LocalOpenZap
 import pt.aguiarvieira.sigil.core.ui.LocalSnackbar
 import pt.aguiarvieira.sigil.core.ui.NoteCard
 import pt.aguiarvieira.sigil.core.ui.NoteContent
+import pt.aguiarvieira.sigil.core.ui.NoteInteractions
 import pt.aguiarvieira.sigil.core.ui.ReportSheet
 import pt.aguiarvieira.sigil.core.ui.WriteMessage
 import pt.aguiarvieira.sigil.core.ui.ZapTarget
@@ -160,6 +161,53 @@ fun ProfileRoute(
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(messages.getValue(it)) } }
     var addingToList by rememberSaveable { mutableStateOf(false) }
     if (addingToList) AddToListSheet(member = key.hex, onDismiss = { addingToList = false })
+    ProfileScreen(
+        state = state,
+        interactions = interactions,
+        onBack = onBack,
+        onOpenNote = onOpenNote,
+        onOpenProfile = onOpenProfile,
+        onOpenKey = onOpenKey,
+        onMessage = onMessage,
+        onEditProfile = onEditProfile,
+        onOpenMuteList = onOpenMuteList,
+        onOpenFollows = onOpenFollows,
+        onOpenBookmarks = onOpenBookmarks,
+        onOpenSettings = onOpenSettings,
+        onOpenLists = onOpenLists,
+        onAddToList = { addingToList = true },
+        onToggleFollow = viewModel::toggleFollow,
+        onToggleMute = viewModel::toggleMute,
+        onSetStatus = viewModel::setStatus,
+        onSignOut = viewModel::signOut,
+        modifier = modifier,
+    )
+}
+
+/** The profile as [state] has it: no view model, so previews and screenshot tests can draw it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ProfileScreen(
+    state: ProfileState,
+    interactions: NoteInteractions?,
+    onBack: (() -> Unit)?,
+    onOpenNote: (String, PublicKey?) -> Unit,
+    onOpenProfile: (PublicKey) -> Unit,
+    onOpenKey: () -> Unit,
+    onMessage: (PublicKey) -> Unit,
+    onEditProfile: () -> Unit,
+    onOpenMuteList: () -> Unit,
+    onOpenFollows: (PublicKey, Boolean) -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenLists: () -> Unit,
+    onAddToList: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onToggleMute: () -> Unit,
+    onSetStatus: (String) -> Unit,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -181,14 +229,14 @@ fun ProfileRoute(
                             onOpenMuteList = onOpenMuteList,
                             onOpenLists = onOpenLists,
                             onOpenKey = onOpenKey,
-                            onSignOut = viewModel::signOut,
+                            onSignOut = onSignOut,
                         )
                     } else {
                         OtherActions(
                             state,
                             onMessage = onMessage,
-                            onToggleMute = viewModel::toggleMute,
-                            onAddToList = { addingToList = true },
+                            onToggleMute = onToggleMute,
+                            onAddToList = onAddToList,
                         )
                     }
                 },
@@ -202,10 +250,10 @@ fun ProfileRoute(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "header") {
-                Header(state, onOpenProfile, onOpenNote, viewModel::toggleFollow, onEditProfile, onOpenFollows)
+                Header(state, onOpenProfile, onOpenNote, onToggleFollow, onEditProfile, onOpenFollows)
             }
             item(key = "status") {
-                Statuses(state.statuses, canSet = state.isOwn && !state.readOnly, onSet = viewModel::setStatus)
+                Statuses(state.statuses, canSet = state.isOwn && !state.readOnly, onSet = onSetStatus)
             }
             if (state.badges.isNotEmpty()) {
                 item(key = "badges") { BadgeRow(state.badges) }

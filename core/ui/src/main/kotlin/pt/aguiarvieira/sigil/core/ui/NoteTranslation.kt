@@ -15,18 +15,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import pt.aguiarvieira.sigil.core.data.translate.NoteTranslator
 import pt.aguiarvieira.sigil.core.data.translate.Translated
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
-import java.util.Locale
 
 /** A note's translation, asked for from its menu and shown under it. */
 @Stable
 class NoteTranslation internal constructor(
     private val text: String,
-    private val translator: NoteTranslator,
+    /** Null in previews and screenshot tests, where there's nothing to translate with. */
+    private val translator: NoteTranslator?,
 ) {
     var result by mutableStateOf<Translated?>(null)
         private set
@@ -34,9 +36,10 @@ class NoteTranslation internal constructor(
         private set
 
     suspend fun run() {
+        val engine = translator ?: return
         if (busy || result is Translated.Text) return
         busy = true
-        result = translator.translate(text)
+        result = engine.translate(text)
         busy = false
     }
 }
@@ -44,7 +47,8 @@ class NoteTranslation internal constructor(
 @Composable
 internal fun rememberNoteTranslation(text: String): NoteTranslation {
     val context = LocalContext.current
-    return remember(text) { NoteTranslation(text, context.translator()) }
+    val inspection = LocalInspectionMode.current
+    return remember(text) { NoteTranslation(text, if (inspection) null else context.translator()) }
 }
 
 /** The translation, a spinner while it's made, or why there's none. */

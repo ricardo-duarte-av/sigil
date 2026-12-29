@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.emptyFlow
 import pt.aguiarvieira.sigil.core.nostr.ContentPart
 import pt.aguiarvieira.sigil.core.nostr.MediaMeta
 import pt.aguiarvieira.sigil.core.nostr.NostrContent
@@ -79,7 +81,10 @@ fun NoteContent(
         )
     val context = LocalContext.current
     val mentioned = remember(parts) { parts.filterIsInstance<ContentPart.Mention>().map { it.key.hex }.distinct() }
-    val names by remember(mentioned) { context.embeds().names(mentioned) }.collectAsStateWithLifecycle(emptyMap())
+    val inspection = LocalInspectionMode.current
+    val names by remember(mentioned) {
+        if (inspection) emptyFlow() else context.embeds().names(mentioned)
+    }.collectAsStateWithLifecycle(emptyMap())
     val text =
         remember(parts, linkColor, quoteLabel, openHashtag, openArticle, openAddress, embeds, names) {
             val shown = if (embeds) parts.filterNot { it is ContentPart.Quote } else parts

@@ -22,12 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.flow.emptyFlow
 import pt.aguiarvieira.sigil.core.data.embed.LinkPreview
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilAvatar
 import pt.aguiarvieira.sigil.core.nostr.PublicKey
@@ -45,7 +47,8 @@ internal fun QuoteCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val flow = remember(noteId) { context.embeds().quote(noteId, author) }
+    val inspection = LocalInspectionMode.current
+    val flow = remember(noteId) { if (inspection) emptyFlow() else context.embeds().quote(noteId, author) }
     val note by flow.collectAsStateWithLifecycle(initialValue = null)
     OutlinedCard(onClick = { onOpenNote(noteId, note?.author ?: author) }, modifier = modifier.fillMaxWidth()) {
         val quoted = note
@@ -99,7 +102,8 @@ internal fun LinkPreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val preview by produceState<LinkPreview?>(null, url) { value = context.embeds().preview(url) }
+    val inspection = LocalInspectionMode.current
+    val preview by produceState<LinkPreview?>(null, url) { if (!inspection) value = context.embeds().preview(url) }
     val page = preview ?: return
     val uriHandler = LocalUriHandler.current
     OutlinedCard(onClick = { uriHandler.openUri(url) }, modifier = modifier.fillMaxWidth()) {
