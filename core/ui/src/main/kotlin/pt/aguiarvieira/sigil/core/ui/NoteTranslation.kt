@@ -18,10 +18,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 import pt.aguiarvieira.sigil.core.data.translate.NoteTranslator
 import pt.aguiarvieira.sigil.core.data.translate.Translated
 import pt.aguiarvieira.sigil.core.designsystem.component.SigilLoadingIndicator
+import java.util.Locale
 
 /** A note's translation, asked for from its menu and shown under it. */
 @Stable

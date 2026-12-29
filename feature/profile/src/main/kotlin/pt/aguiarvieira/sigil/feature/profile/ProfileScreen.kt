@@ -565,8 +565,9 @@ private fun Header(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
-                TextButton(onClick = { onOpenFollows(state.key, true) }, modifier = Modifier.weight(1f, fill = false)) {
-                    Text(stringResource(R.string.followers), style = MaterialTheme.typography.labelLarge)
+                // No weight here: sharing the row's spare width with the spacer squeezed the label into a column.
+                TextButton(onClick = { onOpenFollows(state.key, true) }) {
+                    Text(stringResource(R.string.followers), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
