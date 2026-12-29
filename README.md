@@ -9,6 +9,17 @@ a circle when you open the profile.
 - **Downloads:** [Releases](../../releases). Every push to `main` publishes a pre-release APK, and
   `vX.Y.Z` tags publish full releases.
 
+## Screenshots
+
+| Home | Thread | Notifications | Profile |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/light/02-home.png" width="160"> | <img src="screenshots/light/03-thread.png" width="160"> | <img src="screenshots/light/05-notifications.png" width="160"> | <img src="screenshots/light/06-profile.png" width="160"> |
+| <img src="screenshots/dark/02-home.png" width="160"> | <img src="screenshots/dark/03-thread.png" width="160"> | <img src="screenshots/dark/05-notifications.png" width="160"> | <img src="screenshots/dark/06-profile.png" width="160"> |
+
+The [Screenshots workflow](.github/workflows/screenshots.yml) regenerates them on an Android 17
+emulator, browsing read-only as the `SCREENSHOT_NPUB` repository variable, and commits them to
+`screenshots/`: `gh workflow run screenshots.yml --ref main`.
+
 ## Build
 
 Requires JDK 21 and the Android SDK with `platforms;android-37.2`.
