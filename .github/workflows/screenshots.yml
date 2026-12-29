@@ -1,0 +1,203 @@
+name: Screenshots
+
+# Manual only. Boots an Android 17 (API 37) emulator, runs app/src/androidTest/…/ScreenshotTest
+# (read-only sign-in with an npub, then every top-level screen in light and dark), and commits the
+# PNGs under screenshots/{light,dark}/ on the branch it ran on. Run it with:
+#   gh workflow run screenshots.yml --ref main [-f npub=npub1…]
+# Without the npub input it uses the repository variable SCREENSHOT_NPUB
+# (Settings → Secrets and variables → Actions → Variables).
+#
+# API 37 only ships 16 KB-page ("ps16k") images under a versioned package name, which
+# reactivecircus/android-emulator-runner can't express, so the emulator is created and booted by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      npub:
+        description: "Account to browse read-only (npub or hex). Empty: the SCREENSHOT_NPUB variable."
+        required: false
+        default: ""
+      system-image:
+        description: "Emulator system image package"
+        required: false
+        default: "system-images;android-37.0;google_apis_ps16k;x86_64"
+      device:
+        description: "avdmanager device profile"
+        required: false
+        default: "pixel_8"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+  # Same as ci.yml, so the cached SDK is shared.
+  CMDLINE_TOOLS_URL: https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip
+  SDK_PACKAGES: "platform-tools platforms;android-37.2 build-tools;37.0.0"
+  SYSTEM_IMAGE: ${{ inputs.system-image || 'system-images;android-37.0;google_apis_ps16k;x86_64' }}
+  DEVICE: ${{ inputs.device || 'pixel_8' }}
+  NPUB: ${{ inputs.npub || vars.SCREENSHOT_NPUB }}
+  # The debug build's applicationId (applicationIdSuffix ".debug").
+  APP_ID: pt.aguiarvieira.sigil.debug
+
+jobs:
+  screenshots:
+    name: Capture screenshots (Android 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check the npub
+        run: |
+          if [ -z "$NPUB" ]; then
+            echo "::error::Give the npub input, or set the SCREENSHOT_NPUB repository variable."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: ./.github/actions/android-sdk
+      - uses: gradle/actions/setup-gradle@v4
+
+      # KVM gives a hardware-accelerated emulator; without it API 37 barely boots.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install emulator and system image
+        run: |
+          set -euo pipefail
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkm" --licenses > /dev/null 2>&1 || true
+          "$sdkm" emulator "$SYSTEM_IMAGE" > /dev/null
+
+      # avdmanager and the emulator must agree on where AVDs live, or the emulator reports "Unknown AVD".
+      - name: Create AVD
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
+            --force --name ci --package "$SYSTEM_IMAGE" --device "$DEVICE"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx ci
+
+      # Built while nothing else runs: the emulator and Gradle together don't fit the runner's memory well.
+      - name: Build app and test APKs
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+
+      - name: Boot emulator
+        run: |
+          set -uo pipefail
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci \
+            -no-window -no-snapshot -no-boot-anim -noaudio \
+            -gpu swiftshader_indirect -camera-back none -accel on \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          if ! timeout 180 adb wait-for-device; then
+            echo "::error::The emulator didn't register with adb within 180 s"
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emu" 2>/dev/null; then
+              echo "::error::The emulator exited during boot"
+              tail -n 200 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            echo "Waiting for boot ($((i * 5)) s)"
+            sleep 5
+          done
+          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]; then
+            echo "::error::The emulator didn't finish booting"
+            tail -n 200 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          adb shell input keyevent 82 || true
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          # A clean status bar: fixed clock, full battery and signal, no notification icons.
+          adb shell settings put global sysui_demo_allowed 1
+          adb shell am broadcast -a com.android.systemui.demo -e command enter
+          adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1200
+          adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+          adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
+          adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+
+      - name: Run the screenshot test
+        run: |
+          set -uo pipefail
+          # Installed by hand and run with `am instrument`: Gradle's connected tests uninstall the app
+          # at the end, and its files (the screenshots) with it. -g grants the notification permission.
+          adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+          adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c || true
+          adb logcat '*:S' ScreenshotTest:V AndroidRuntime:E TestRunner:V > "$RUNNER_TEMP/test.log" &
+          adb shell am instrument -w -r \
+            -e class pt.aguiarvieira.sigil.ScreenshotTest \
+            -e npub "$NPUB" \
+            "${APP_ID}.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/instrument.out"
+          echo "=== Test log ==="
+          cat "$RUNNER_TEMP/test.log"
+          # am instrument exits 0 even when the test fails.
+          if grep -qE 'FAILURES!!!|Process crashed|INSTRUMENTATION_RESULT: shortMsg|INSTRUMENTATION_FAILED' "$RUNNER_TEMP/instrument.out"; then
+            echo "::error::The screenshot test failed; see the log above."
+            exit 1
+          fi
+
+      - name: Copy the screenshots into screenshots/
+        run: |
+          set -euo pipefail
+          rm -rf pulled && mkdir pulled
+          # The app is debuggable, so run-as reads its internal storage without root.
+          adb exec-out run-as "$APP_ID" tar -cf - -C files screenshots | tar -xf - -C pulled
+          find pulled -name '*.png' | sort
+          if [ -z "$(find pulled -name '*.png')" ]; then
+            echo "::error::No screenshots were taken; see the test log."
+            exit 1
+          fi
+          # Replace the whole set, so a screen that was renamed or dropped doesn't linger.
+          rm -rf screenshots/light screenshots/dark
+          mkdir -p screenshots
+          cp -r pulled/screenshots/. screenshots/
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: emulator-logs
+          path: |
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/test.log
+            ${{ runner.temp }}/instrument.out
+          if-no-files-found: ignore
+
+      - name: Commit the screenshots
+        run: |
+          set -euo pipefail
+          git add -A screenshots
+          if git diff --cached --quiet; then
+            echo "The screenshots haven't changed."
+            exit 0
+          fi
+          git diff --cached --stat
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Screenshots: regenerate on Android 17 [skip ci]"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

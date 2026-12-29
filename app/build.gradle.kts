@@ -37,6 +37,8 @@ android {
         versionName =
             providers.gradleProperty("sigil.versionName").get() +
             providers.gradleProperty("sigil.versionSuffix").getOrElse("")
+        // Only for the screenshot run (.github/workflows/screenshots.yml): no emulator tests in CI.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -102,4 +104,8 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material3.adaptive.navigation3)
     implementation(libs.kotlinx.serialization.json)
+
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }
