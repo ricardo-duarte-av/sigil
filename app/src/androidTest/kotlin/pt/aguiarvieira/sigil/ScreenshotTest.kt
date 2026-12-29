@@ -98,6 +98,12 @@ class ScreenshotTest {
             // The light pass scrolled the feed looking for a note to open.
             repeat(MAX_SCROLLS) { feed().scroll(Direction.UP, 1f) }
             settle(LOAD_SETTLE_MS)
+            // Live streams head the feed with their thumbnails, whatever they show: start below them.
+            repeat(MAX_SCROLLS) {
+                if (!device.hasObject(By.text(LIVE_BADGE))) return@repeat
+                feed().scroll(Direction.DOWN, SCROLL_STEP)
+                settle(SHORT_SETTLE_MS)
+            }
         }
         capture(theme, "03-thread") {
             openPlainNote()
@@ -106,11 +112,15 @@ class ScreenshotTest {
         backToNavigation()
         capture(theme, "04-search") {
             navItem(EXPLORE).click()
-            find(By.text(SEARCH_HINT)).click()
-            // The collapsed bar and the expanded one each have a field: type into the one with focus.
-            find(By.clazz(EDIT_TEXT).focused(true)).text = SEARCH_QUERY
-            // The field's Search action runs the search and collapses the bar onto the results.
-            device.pressEnter()
+            settle(SHORT_SETTLE_MS)
+            // The dark pass finds the light pass's search still showing.
+            if (!device.hasObject(By.clazz(EDIT_TEXT).text(SEARCH_QUERY))) {
+                find(By.text(SEARCH_HINT)).click()
+                // The collapsed bar and the expanded one each have a field: type into the one with focus.
+                find(By.clazz(EDIT_TEXT).focused(true)).text = SEARCH_QUERY
+                // The field's Search action runs the search and collapses the bar onto the results.
+                device.pressEnter()
+            }
             settle(LOAD_SETTLE_MS)
         }
         backToNavigation()
@@ -125,8 +135,8 @@ class ScreenshotTest {
     }
 
     /**
-     * Opens the topmost note that isn't a live stream: a stream opens its player and chat, which
-     * the emulator can't play. Scrolls on when the cards on screen are all streams.
+     * Opens the topmost note that isn't a live stream, as a thread. A stream opens its player, which
+     * the emulator can't play. Scrolls on when no card on screen will do.
      */
     private fun openPlainNote() {
         // Cards are looked up again after every try: going back leaves the old ones stale.
@@ -137,10 +147,12 @@ class ScreenshotTest {
                 feed().scroll(Direction.DOWN, SCROLL_PAGE)
                 skip = 0
             } else {
-                card.click()
-                settle(SHORT_SETTLE_MS)
-                if (!device.hasObject(By.text(LIVE_CHAT))) return
-                device.pressBack()
+                // Its top corner: the middle may be an image or video, which opens the media viewer.
+                val bounds = card.visibleBounds
+                device.click(bounds.right - CARD_TAP_INSET_PX, bounds.top + CARD_TAP_INSET_PX)
+                if (device.wait(Until.hasObject(By.text(THREAD_TITLE)), UI_TIMEOUT_MS)) return
+                // Only goes back if something opened, so a tap that missed can't leave the app.
+                backToNavigation()
                 skip++
             }
             settle(SHORT_SETTLE_MS)
@@ -160,9 +172,11 @@ class ScreenshotTest {
             .sortedBy { it.visibleBounds.top }
     }
 
-    /** A card's text may be merged into the card itself or kept in its children. */
+    /** A stream: a feed card says "Live stream", and one in the streams row at the top has a LIVE badge. */
     private fun isLive(card: UiObject2): Boolean =
-        card.text.orEmpty().contains(LIVE_LABEL) || card.hasObject(By.textContains(LIVE_LABEL))
+        card.text.orEmpty().contains(LIVE_LABEL) ||
+            card.hasObject(By.textContains(LIVE_LABEL)) ||
+            card.hasObject(By.text(LIVE_BADGE))
 
     /** Back until the navigation bar shows with no Back button, bounded so it can't leave the app. */
     private fun backToNavigation() {
@@ -220,7 +234,10 @@ class ScreenshotTest {
         const val SEARCH_QUERY = "nostr"
         const val NOTE_MIN_HEIGHT_PX = 200
         const val LIVE_LABEL = "Live stream"
-        const val LIVE_CHAT = "Chat"
+        const val LIVE_BADGE = "LIVE"
+        const val THREAD_TITLE = "Thread"
+        const val CARD_TAP_INSET_PX = 48
+        const val SCROLL_STEP = 0.4f
         const val MAX_SCROLLS = 3
         const val MAX_NOTE_TRIES = 6
         const val SCROLL_PAGE = 0.8f
