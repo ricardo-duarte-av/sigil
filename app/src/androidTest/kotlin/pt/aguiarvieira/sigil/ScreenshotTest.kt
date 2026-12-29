@@ -95,17 +95,21 @@ class ScreenshotTest {
             navItem(HOME).click()
             // The empty state shows until the first notes arrive.
             device.wait(Until.gone(By.textStartsWith(FEED_EMPTY)), LOAD_TIMEOUT_MS)
+            // The light pass scrolled the feed looking for a note to open.
+            repeat(MAX_SCROLLS) { feed().scroll(Direction.UP, 1f) }
             settle(LOAD_SETTLE_MS)
         }
         capture(theme, "03-thread") {
-            firstNote().click()
+            openPlainNote()
             settle(LOAD_SETTLE_MS)
         }
         backToNavigation()
         capture(theme, "04-search") {
             navItem(EXPLORE).click()
             find(By.text(SEARCH_HINT)).click()
-            find(By.clazz(EDIT_TEXT)).text = SEARCH_QUERY
+            // The collapsed bar and the expanded one each have a field: type into the one with focus.
+            find(By.clazz(EDIT_TEXT).focused(true)).text = SEARCH_QUERY
+            // The field's Search action runs the search and collapses the bar onto the results.
             device.pressEnter()
             settle(LOAD_SETTLE_MS)
         }
@@ -120,14 +124,45 @@ class ScreenshotTest {
         }
     }
 
-    /** The topmost note card in the feed: the first tall clickable in the tallest scrolling list. */
-    private fun firstNote(): UiObject2 {
-        val list = device.findObjects(By.scrollable(true)).maxBy { it.visibleBounds.height() }
-        return list
-            .findObjects(By.clickable(true))
-            .filter { it.visibleBounds.height() > NOTE_MIN_HEIGHT_PX && it.visibleBounds.top >= list.visibleBounds.top }
-            .minBy { it.visibleBounds.top }
+    /**
+     * Opens the topmost note that isn't a live stream: a stream opens its player and chat, which
+     * the emulator can't play. Scrolls on when the cards on screen are all streams.
+     */
+    private fun openPlainNote() {
+        // Cards are looked up again after every try: going back leaves the old ones stale.
+        var skip = 0
+        repeat(MAX_NOTE_TRIES) {
+            val card = noteCards().filterNot(::isLive).getOrNull(skip)
+            if (card == null) {
+                feed().scroll(Direction.DOWN, SCROLL_PAGE)
+                skip = 0
+            } else {
+                card.click()
+                settle(SHORT_SETTLE_MS)
+                if (!device.hasObject(By.text(LIVE_CHAT))) return
+                device.pressBack()
+                skip++
+            }
+            settle(SHORT_SETTLE_MS)
+        }
+        error("No plain note in the feed")
     }
+
+    /** The tallest scrolling list on screen: the feed, not a row of chips or tabs. */
+    private fun feed(): UiObject2 = device.findObjects(By.scrollable(true)).maxBy { it.visibleBounds.height() }
+
+    /** The note cards fully inside the feed, top first. */
+    private fun noteCards(): List<UiObject2> {
+        val feed = feed()
+        return feed
+            .findObjects(By.clickable(true))
+            .filter { it.visibleBounds.height() > NOTE_MIN_HEIGHT_PX && it.visibleBounds.top >= feed.visibleBounds.top }
+            .sortedBy { it.visibleBounds.top }
+    }
+
+    /** A card's text may be merged into the card itself or kept in its children. */
+    private fun isLive(card: UiObject2): Boolean =
+        card.text.orEmpty().contains(LIVE_LABEL) || card.hasObject(By.textContains(LIVE_LABEL))
 
     /** Back until the navigation bar shows with no Back button, bounded so it can't leave the app. */
     private fun backToNavigation() {
@@ -184,6 +219,11 @@ class ScreenshotTest {
         const val SEARCH_HINT = "Search people and notes"
         const val SEARCH_QUERY = "nostr"
         const val NOTE_MIN_HEIGHT_PX = 200
+        const val LIVE_LABEL = "Live stream"
+        const val LIVE_CHAT = "Chat"
+        const val MAX_SCROLLS = 3
+        const val MAX_NOTE_TRIES = 6
+        const val SCROLL_PAGE = 0.8f
         const val MAX_BACKS = 4
         const val LAUNCH_TIMEOUT_MS = 20_000L
         const val UI_TIMEOUT_MS = 15_000L
