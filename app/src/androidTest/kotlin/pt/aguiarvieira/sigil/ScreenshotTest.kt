@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -70,8 +71,21 @@ class ScreenshotTest {
         device.findObject(By.text(READ_ONLY)).click()
         // Set through accessibility: no keyboard opens to cover the button.
         find(By.clazz(EDIT_TEXT)).text = npub
-        find(By.text(CONTINUE).enabled(true)).click()
-        waitForText(HOME, LOAD_TIMEOUT_MS)
+        settle(SHORT_SETTLE_MS)
+        // Read-only is the last way in, so its button sits below the fold: UiAutomator sees only what's on screen.
+        device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 1f)
+        val button = device.wait(Until.findObject(By.text(CONTINUE)), UI_TIMEOUT_MS)
+        if (button != null) {
+            button.click()
+        } else {
+            // The field's Go action signs in too.
+            find(By.clazz(EDIT_TEXT)).click()
+            device.pressEnter()
+        }
+        if (!device.wait(Until.hasObject(By.text(HOME)), LOAD_TIMEOUT_MS)) {
+            capture("light", "00-sign-in-failed") {}
+            error("Sign-in didn't reach Home; see screenshots/light/00-sign-in-failed.png")
+        }
     }
 
     /** Every top-level destination, each given time to fetch from the relays and load images. */

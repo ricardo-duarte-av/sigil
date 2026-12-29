@@ -155,7 +155,9 @@ jobs:
             exit 1
           fi
 
+      # Also after a failed test, so the artifact holds what it saw; only a passing run commits.
       - name: Copy the screenshots into screenshots/
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           rm -rf pulled && mkdir pulled
