@@ -100,7 +100,10 @@ class ScreenshotTest {
             settle(LOAD_SETTLE_MS)
             // Live streams head the feed with their thumbnails, whatever they show: start below them.
             repeat(MAX_SCROLLS) {
-                if (!device.hasObject(By.text(LIVE_BADGE))) return@repeat
+                // Contains, not equals: a card's texts may be merged into one label ("LIVE, Nostr24").
+                if (!device.hasObject(By.textContains(LIVE_BADGE)) && !device.hasObject(By.descContains(LIVE_BADGE))) {
+                    return@repeat
+                }
                 feed().scroll(Direction.DOWN, SCROLL_STEP)
                 settle(SHORT_SETTLE_MS)
             }
@@ -176,7 +179,10 @@ class ScreenshotTest {
     private fun isLive(card: UiObject2): Boolean =
         card.text.orEmpty().contains(LIVE_LABEL) ||
             card.hasObject(By.textContains(LIVE_LABEL)) ||
-            card.hasObject(By.text(LIVE_BADGE))
+            card.text.orEmpty().contains(LIVE_BADGE) ||
+            card.contentDescription.orEmpty().contains(LIVE_BADGE) ||
+            card.hasObject(By.textContains(LIVE_BADGE)) ||
+            card.hasObject(By.descContains(LIVE_BADGE))
 
     /** Back until the navigation bar shows with no Back button, bounded so it can't leave the app. */
     private fun backToNavigation() {
