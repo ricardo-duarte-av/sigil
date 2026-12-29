@@ -15,13 +15,14 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * Drives the real app on an emulator and saves a full-screen PNG of each main screen, in the light
- * and then the dark theme. Run by `.github/workflows/screenshots.yml`, which pulls the PNGs into
- * `screenshots/` and commits them.
+ * Drives the real app on an emulator and saves a full-screen PNG of the home feed, a thread, a
+ * search, notifications and the profile, in the light and then the dark theme. Run by
+ * `.github/workflows/screenshots.yml`, which pulls the PNGs into `screenshots/` and commits them.
  *
  * It signs in read-only with the npub passed as the `npub` instrumentation argument and reads the
- * public relays, so the shots show live content. UiAutomator drives it rather than a Compose test
- * rule: the morphing sigils animate forever, and Compose would never report idle.
+ * public relays, so the shots show live content: the account should follow plenty of people.
+ * UiAutomator drives it rather than a Compose test rule: the morphing sigils animate forever, and
+ * Compose would never report idle.
  *
  * Every screen is captured on its own: one that fails to load is logged and skipped, so the run
  * still keeps the others.
@@ -52,10 +53,10 @@ class ScreenshotTest {
         capture("light", "01-onboarding") {}
         signIn()
 
-        tabs("light")
+        tour("light")
         device.executeShellCommand("cmd uimode night yes")
         settle(SHORT_SETTLE_MS)
-        tabs("dark")
+        tour("dark")
         device.executeShellCommand("cmd uimode night no")
     }
 
@@ -88,13 +89,52 @@ class ScreenshotTest {
         }
     }
 
-    /** Every top-level destination, each given time to fetch from the relays and load images. */
-    private fun tabs(theme: String) {
-        TABS.forEachIndexed { i, tab ->
-            capture(theme, "%02d-%s".format(i + 2, tab.lowercase())) {
-                navItem(tab).click()
-                settle(LOAD_SETTLE_MS)
-            }
+    /** Each shot is given time to fetch from the relays and load images. */
+    private fun tour(theme: String) {
+        capture(theme, "02-home") {
+            navItem(HOME).click()
+            // The empty state shows until the first notes arrive.
+            device.wait(Until.gone(By.textStartsWith(FEED_EMPTY)), LOAD_TIMEOUT_MS)
+            settle(LOAD_SETTLE_MS)
+        }
+        capture(theme, "03-thread") {
+            firstNote().click()
+            settle(LOAD_SETTLE_MS)
+        }
+        backToNavigation()
+        capture(theme, "04-search") {
+            navItem(EXPLORE).click()
+            find(By.text(SEARCH_HINT)).click()
+            find(By.clazz(EDIT_TEXT)).text = SEARCH_QUERY
+            device.pressEnter()
+            settle(LOAD_SETTLE_MS)
+        }
+        backToNavigation()
+        capture(theme, "05-notifications") {
+            navItem(NOTIFICATIONS).click()
+            settle(LOAD_SETTLE_MS)
+        }
+        capture(theme, "06-profile") {
+            navItem(PROFILE).click()
+            settle(LOAD_SETTLE_MS)
+        }
+    }
+
+    /** The topmost note card in the feed: the first tall clickable in the tallest scrolling list. */
+    private fun firstNote(): UiObject2 {
+        val list = device.findObjects(By.scrollable(true)).maxBy { it.visibleBounds.height() }
+        return list
+            .findObjects(By.clickable(true))
+            .filter { it.visibleBounds.height() > NOTE_MIN_HEIGHT_PX && it.visibleBounds.top >= list.visibleBounds.top }
+            .minBy { it.visibleBounds.top }
+    }
+
+    /** Back until the navigation bar shows with no Back button, bounded so it can't leave the app. */
+    private fun backToNavigation() {
+        repeat(MAX_BACKS) {
+            if (device.hasObject(By.text(NOTIFICATIONS)) && !device.hasObject(By.desc(BACK))) return
+            device.pressBack()
+            settle(SHORT_SETTLE_MS)
         }
     }
 
@@ -136,7 +176,15 @@ class ScreenshotTest {
         const val READ_ONLY = "Browse with a public key"
         const val CONTINUE = "Continue"
         const val HOME = "Home"
-        val TABS = listOf(HOME, "Explore", "Notifications", "Messages", "Profile")
+        const val EXPLORE = "Explore"
+        const val NOTIFICATIONS = "Notifications"
+        const val PROFILE = "Profile"
+        const val BACK = "Back"
+        const val FEED_EMPTY = "Nothing here yet"
+        const val SEARCH_HINT = "Search people and notes"
+        const val SEARCH_QUERY = "nostr"
+        const val NOTE_MIN_HEIGHT_PX = 200
+        const val MAX_BACKS = 4
         const val LAUNCH_TIMEOUT_MS = 20_000L
         const val UI_TIMEOUT_MS = 15_000L
         const val LOAD_TIMEOUT_MS = 60_000L
